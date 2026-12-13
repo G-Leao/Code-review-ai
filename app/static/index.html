@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Review AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* SEU ESTILO: mude estas cores e fontes */
+:root {
+  --fundo: #2b2fd9;
+  --texto-fundo: #ffffff;
+  --papel: #ffffff;
+  --tinta: #17183b;
+  --marca: #d8ff3e;
+  --critica: #ff4f8b;
+  --alta: #ff8a3d;
+  --media: #ffd23f;
+  --baixa: #7fd8ff;
+  --fonte: "Bricolage Grotesque", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fundo); color: var(--texto-fundo); font-family: var(--fonte); }
+main { max-width: 1200px; margin: auto; padding: 32px 20px; display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; }
+h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(2.4rem, 7vw, 5rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.painel { background: var(--papel); color: var(--tinta); border-radius: 18px; padding: 18px; box-shadow: 10px 10px 0 var(--tinta); min-width: 0; }
+textarea { width: 100%; height: 420px; resize: vertical; border: 0; padding: 8px; font: 14px/1.6 var(--mono); color: var(--tinta); background: transparent; white-space: pre; tab-size: 4; }
+textarea::selection { background: var(--marca); }
+.acoes { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+button, label { font: 600 1rem var(--fonte); border: 2px solid var(--tinta); border-radius: 99px; padding: 10px 20px; cursor: pointer; background: var(--papel); color: var(--tinta); }
+#revisar { background: var(--marca); }
+button:disabled { opacity: .5; cursor: wait; }
+:focus-visible, label:focus-within { outline: 3px solid var(--critica); outline-offset: 2px; }
+input[type=file] { position: absolute; opacity: 0; width: 1px; }
+#nota { font-size: 7rem; font-weight: 800; line-height: 1; margin: 0; }
+.achado { display: block; width: 100%; text-align: left; border-radius: 12px; margin-top: 14px; font-weight: 400; }
+.achado strong { display: inline-block; padding: 0 6px; font-size: 1.1rem; }
+.critica strong { background: var(--critica); } .alta strong { background: var(--alta); }
+.media strong { background: var(--media); } .baixa strong { background: var(--baixa); }
+.achado span { display: block; margin-top: 6px; }
+pre { overflow: auto; background: var(--tinta); color: var(--papel); padding: 12px; border-radius: 10px; font: 13px/1.5 var(--mono); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Manda o código.</h1>
+  <section class="painel">
+    <textarea id="codigo" aria-label="Código Python" spellcheck="false" placeholder="Cole seu código Python aqui"></textarea>
+    <div class="acoes">
+      <button id="revisar">Revisar código</button>
+      <label>Abrir arquivo .py<input type="file" id="arquivo" accept=".py"></label>
+    </div>
+  </section>
+  <section class="painel" id="relatorio" aria-live="polite">Seu relatório aparece aqui. Atalho: Ctrl+Enter.</section>
+</main>
+<script>
+const codigo = document.querySelector("#codigo");
+const botao = document.querySelector("#revisar");
+const relatorio = document.querySelector("#relatorio");
+
+// textContent evita que o conteúdo do relatório vire HTML
+function criar(tag, texto, pai, classe) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  if (classe) el.className = classe;
+  pai.append(el);
+  return el;
+}
+
+function marcarLinha(numero) {
+  const linhas = codigo.value.split("\n");
+  const inicio = linhas.slice(0, numero - 1).reduce((soma, l) => soma + l.length + 1, 0);
+  codigo.focus();
+  codigo.setSelectionRange(inicio, inicio + linhas[numero - 1].length);
+  codigo.scrollTop = (numero - 3) * parseFloat(getComputedStyle(codigo).lineHeight);
+}
+
+function mostrar(dados) {
+  relatorio.replaceChildren();
+  criar("p", dados.score ?? "--", relatorio).id = "nota";
+  const ia = { concluida: "IA concluída. A nota considera só a análise estática.",
+    nao_configurada: "IA desligada. Só análise estática.",
+    falhou: "A IA falhou. Mostrando a análise estática.",
+    nao_executada: "Corrija a sintaxe para receber uma nota." };
+  criar("p", ia[dados.ai_status], relatorio);
+  if (!dados.findings.length) criar("p", "Nenhum problema encontrado pelas verificações feitas.", relatorio);
+  for (const f of dados.findings) {
+    const item = criar("button", "", relatorio, "achado " + f.severity);
+    criar("strong", f.title, item);
+    criar("span", `Gravidade ${f.severity}, ${f.certainty}, ${f.category}, ${f.line ? "linha " + f.line : "sem linha"}`, item);
+    criar("span", f.explanation, item);
+    criar("span", "Consequência: " + f.consequence, item);
+    criar("span", "Como corrigir: " + f.suggestion, item);
+    if (f.example) criar("pre", f.example, item);
+    if (f.line) item.onclick = () => marcarLinha(f.line);
+  }
+  if (dados.improved_code) {
+    criar("h2", "Código melhorado", relatorio);
+    criar("pre", dados.improved_code, relatorio);
+  }
+}
+
+async function revisar() {
+  if (botao.disabled) return;
+  botao.disabled = true;
+  relatorio.textContent = "Revisando...";
+  try {
+    const resposta = await fetch("/reviews", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: codigo.value }) });
+    if (resposta.status === 422) relatorio.textContent = "Envie um código com até 20.000 caracteres e que não esteja vazio.";
+    else if (!resposta.ok) throw new Error();
+    else mostrar(await resposta.json());
+  } catch {
+    relatorio.textContent = "Não consegui revisar. Confira se o servidor está rodando e tente de novo.";
+  }
+  botao.disabled = false;
+}
+
+botao.onclick = revisar;
+codigo.onkeydown = e => { if (e.ctrlKey && e.key === "Enter") revisar(); };
+document.querySelector("#arquivo").onchange = async e => {
+  const arquivo = e.target.files[0];
+  if (arquivo) codigo.value = await arquivo.text();
+  e.target.value = "";
+};
+</script>
+</body>
+</html>
