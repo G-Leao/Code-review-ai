@@ -5,6 +5,11 @@ app/config.py
 app/main.py
 app/analyzers/__init__.py
 app/analyzers/ai.py
+app/analyzers/common.py
+app/analyzers/css_rules.py
+app/analyzers/frontend.py
+app/analyzers/html_rules.py
+app/analyzers/js_rules.py
 app/analyzers/static.py
 app/api/__init__.py
 app/api/routes.py
@@ -18,3 +23,4 @@ code_review_ai.egg-info/dependency_links.txt
 code_review_ai.egg-info/requires.txt
 code_review_ai.egg-info/top_level.txt
 tests/test_api.py
+tests/test_languages.py

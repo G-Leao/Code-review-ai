@@ -1,7 +1,8 @@
 """Formato dos dados que entram e saem da API."""
 from enum import StrEnum
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.config import MAX_CODE_CHARS
 
@@ -30,6 +31,8 @@ class Finding(BaseModel):
     suggestion: str
     example: str
     source: str = "estatica"
+    file: str = ""
+    snippet: str = ""
 
 
 class AIResult(BaseModel):
@@ -37,20 +40,38 @@ class AIResult(BaseModel):
     improved_code: str
 
 
-class ReviewRequest(BaseModel):
-    code: str = Field(max_length=MAX_CODE_CHARS)
+class Language(StrEnum):
+    PYTHON = "python"
+    HTML = "html"
+    CSS = "css"
+    JAVASCRIPT = "javascript"
+    FRONTEND = "frontend"
 
-    @field_validator("code")
-    @classmethod
-    def not_blank(cls, value: str) -> str:
-        if not value.strip():
+
+Code = Annotated[str, Field(max_length=MAX_CODE_CHARS)]
+
+
+class ReviewRequest(BaseModel):
+    language: Language = Language.PYTHON
+    code: Code = ""
+    files: dict[Literal["html", "css", "javascript"], Code] = {}
+
+    @model_validator(mode="after")
+    def has_code(self):
+        if not any(text.strip() for text in self.sources().values()):
             raise ValueError("O código está vazio.")
-        return value
+        return self
+
+    def sources(self) -> dict[str, str]:
+        if self.language == Language.FRONTEND:
+            return dict(self.files)
+        return {self.language.value: self.code}
 
 
 class Report(BaseModel):
     language: str
     score: int | None
+    category_scores: dict[str, int | None] = {}
     ai_status: str
     findings: list[Finding]
     improved_code: str | None

@@ -3,12 +3,10 @@ import os
 
 from dotenv import load_dotenv
 
-load_dotenv()  # lê o arquivo .env, se existir
+load_dotenv()
 
-MAX_CODE_CHARS = 20_000
+MAX_CODE_CHARS = 20_000  # por arquivo
 MAX_FUNCTION_LINES = 30
 AI_TIMEOUT_SECONDS = 60
-AI_MODEL = os.getenv("AI_MODEL", "claude-sonnet-5-5")
-
-# Pontos descontados por problema
+AI_MODEL = os.getenv("AI_MODEL", "gemini-3.8-flash")
 PENALTIES = {"critica": 30, "alta": 20, "media": 10, "baixa": 3}

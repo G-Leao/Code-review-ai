@@ -1,5 +1,8 @@
 fastapi[standard]
-anthropic
+google-genai
+tinycss2
+tree-sitter
+tree-sitter-javascript
 python-dotenv
 
 [dev]

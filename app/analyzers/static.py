@@ -73,8 +73,23 @@ def check_eval(node: ast.AST) -> Finding | None:
     )
 
 
+def check_name(node: ast.AST) -> Finding | None:
+    if not isinstance(node, ast.FunctionDef) or node.name == node.name.lower():
+        return None
+    return Finding(
+        title=f"Nome fora do padrão PEP 8: {node.name}",
+        category="semantica", severity=Severity.BAIXA,
+        certainty=Certainty.ESTILO, line=node.lineno,
+        explanation="Funções usam snake_case.",
+        consequence="Reduz a consistência do código.",
+        suggestion="Renomeie e atualize as chamadas.",
+        example="def calcular_total(): ...",
+    )
+
+
 # Para criar uma regra: escreva a função e adicione-a aqui.
-RULES = [check_long_function, check_broad_except, check_mutable_default, check_eval]
+RULES = [check_long_function, check_broad_except, check_mutable_default,
+         check_eval, check_name]
 
 
 def analyze(tree: ast.AST) -> list[Finding]:

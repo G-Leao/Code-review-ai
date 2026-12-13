@@ -26,6 +26,19 @@ main { max-width: 1200px; margin: auto; padding: 32px 20px; display: grid; gap: 
 h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(2.4rem, 7vw, 5rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
 .painel { background: var(--papel); color: var(--tinta); border-radius: 18px; padding: 18px; box-shadow: 10px 10px 0 var(--tinta); min-width: 0; }
 textarea { width: 100%; height: 420px; resize: vertical; border: 0; padding: 8px; font: 14px/1.6 var(--mono); color: var(--tinta); background: transparent; white-space: pre; tab-size: 4; }
+nav { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
+[aria-pressed] { transition: background .2s, transform .2s; }
+[aria-pressed="true"] { background: var(--marca); transform: translateY(-3px); }
+nav b { font-family: var(--mono); margin-right: 6px; }
+#arquivos { display: flex; gap: 8px; margin-bottom: 10px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+main > section.painel { grid-column: 1 / -1; }
+dialog { width: min(900px, 94vw); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; border: 0; }
+dialog::backdrop { background: rgb(10 10 40 / .7); }
+body:has(dialog[open]) { overflow: hidden; }
+#fechar { position: sticky; top: 0; float: right; z-index: 1; }
+.abas { display: flex; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; background: var(--papel); padding: 4px 0 10px; }
 textarea::selection { background: var(--marca); }
 .acoes { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 button, label { font: 600 1rem var(--fonte); border: 2px solid var(--tinta); border-radius: 99px; padding: 10px 20px; cursor: pointer; background: var(--papel); color: var(--tinta); }
@@ -45,19 +58,42 @@ pre { overflow: auto; background: var(--tinta); color: var(--papel); padding: 12
 <body>
 <main>
   <h1>Manda o código.</h1>
+  <nav id="linguagens" aria-label="Linguagem"></nav>
   <section class="painel">
-    <textarea id="codigo" aria-label="Código Python" spellcheck="false" placeholder="Cole seu código Python aqui"></textarea>
+    <div id="arquivos"></div>
+    <div id="editores"></div>
     <div class="acoes">
       <button id="revisar">Revisar código</button>
-      <label>Abrir arquivo .py<input type="file" id="arquivo" accept=".py"></label>
+      <button id="ver" hidden>Ver relatório</button>
+      <label>Abrir arquivos<input type="file" id="arquivo" accept=".py,.html,.css,.js" multiple></label>
     </div>
   </section>
-  <section class="painel" id="relatorio" aria-live="polite">Seu relatório aparece aqui. Atalho: Ctrl+Enter.</section>
+  <dialog id="janela" class="painel" aria-label="Relatório">
+    <button id="fechar">Fechar</button>
+    <div id="relatorio" aria-live="polite"></div>
+  </dialog>
 </main>
 <script>
-const codigo = document.querySelector("#codigo");
 const botao = document.querySelector("#revisar");
 const relatorio = document.querySelector("#relatorio");
+const LINGUAGENS = { python: ["Py", "Python"], html: ["<>", "HTML"], css: ["{}", "CSS"],
+  javascript: ["JS", "JavaScript"], frontend: ["+", "Front-end completo"] };
+const ARQUIVOS = { python: "main.py", html: "index.html", css: "style.css", javascript: "script.js" };
+const EXTENSOES = { py: "python", html: "html", css: "css", js: "javascript" };
+const FRONT = ["html", "css", "javascript"];
+const editores = {};
+let linguagem = "python", arquivo = "python";
+
+function selecionar(nova, novoArquivo) {
+  linguagem = nova;
+  arquivo = novoArquivo || (nova === "frontend" ? "html" : nova);
+  for (const b of document.querySelectorAll("[data-ling]")) b.setAttribute("aria-pressed", b.dataset.ling === linguagem);
+  for (const b of document.querySelectorAll("[data-arq]")) {
+    b.hidden = linguagem === "frontend" ? !FRONT.includes(b.dataset.arq) : b.dataset.arq !== linguagem;
+    b.setAttribute("aria-pressed", b.dataset.arq === arquivo);
+  }
+  for (const [nome, el] of Object.entries(editores)) el.hidden = nome !== arquivo;
+}
 
 // textContent evita que o conteúdo do relatório vire HTML
 function criar(tag, texto, pai, classe) {
@@ -68,12 +104,15 @@ function criar(tag, texto, pai, classe) {
   return el;
 }
 
-function marcarLinha(numero) {
-  const linhas = codigo.value.split("\n");
+function marcarLinha(nome, numero) {
+  selecionar(linguagem, nome);
+  const editor = editores[nome];
+  const linhas = editor.value.split("\n");
+  if (numero > linhas.length) return;
   const inicio = linhas.slice(0, numero - 1).reduce((soma, l) => soma + l.length + 1, 0);
-  codigo.focus();
-  codigo.setSelectionRange(inicio, inicio + linhas[numero - 1].length);
-  codigo.scrollTop = (numero - 3) * parseFloat(getComputedStyle(codigo).lineHeight);
+  editor.focus();
+  editor.setSelectionRange(inicio, inicio + linhas[numero - 1].length);
+  editor.scrollTop = (numero - 3) * parseFloat(getComputedStyle(editor).lineHeight);
 }
 
 function mostrar(dados) {
@@ -81,23 +120,48 @@ function mostrar(dados) {
   criar("p", dados.score ?? "--", relatorio).id = "nota";
   const ia = { concluida: "IA concluída. A nota considera só a análise estática.",
     nao_configurada: "IA desligada. Só análise estática.",
-    falhou: "A IA falhou. Mostrando a análise estática.",
-    nao_executada: "Corrija a sintaxe para receber uma nota." };
-  criar("p", ia[dados.ai_status], relatorio);
-  if (!dados.findings.length) criar("p", "Nenhum problema encontrado pelas verificações feitas.", relatorio);
-  for (const f of dados.findings) {
-    const item = criar("button", "", relatorio, "achado " + f.severity);
-    criar("strong", f.title, item);
-    criar("span", `Gravidade ${f.severity}, ${f.certainty}, ${f.category}, ${f.line ? "linha " + f.line : "sem linha"}`, item);
-    criar("span", f.explanation, item);
-    criar("span", "Consequência: " + f.consequence, item);
-    criar("span", "Como corrigir: " + f.suggestion, item);
-    if (f.example) criar("pre", f.example, item);
-    if (f.line) item.onclick = () => marcarLinha(f.line);
+    limite: "Cota da IA esgotada. Tente mais tarde. Mostrando a análise estática.",
+    falhou: "A IA falhou. Mostrando a análise estática." };
+  for (const [nome, nota] of Object.entries(dados.category_scores))
+    criar("p", `${nome}: ${nota ?? "não avaliada"}`, relatorio);
+  const criticos = dados.findings.filter(f => f.severity === "critica").length;
+  criar("p", `Erros críticos: ${criticos}`, relatorio);
+  const grupos = { confirmado: "Erros para corrigir", possivel: "Problemas potenciais", estilo: "Boas práticas" };
+  const abas = criar("div", "", relatorio, "abas");
+  const paineis = {};
+  for (const [origem, nome] of Object.entries({ estatica: "Análise estática", ia: "Análise da IA" })) {
+    const achados = dados.findings.filter(f => f.source === origem);
+    const aba = criar("button", `${nome} (${achados.length})`, abas);
+    const painel = paineis[origem] = criar("div", "", relatorio);
+    painel.hidden = origem !== "estatica";
+    aba.setAttribute("aria-pressed", !painel.hidden);
+    aba.onclick = () => {
+      for (const [chave, el] of Object.entries(paineis)) el.hidden = chave !== origem;
+      for (const outra of abas.children) outra.setAttribute("aria-pressed", outra === aba);
+    };
+    if (origem === "ia") criar("p", ia[dados.ai_status], painel);
+    else if (!achados.length) criar("p", "Nenhum problema encontrado pelas verificações feitas.", painel);
+  for (const [certeza, titulo] of Object.entries(grupos)) {
+    const lista = achados.filter(f => f.certainty === certeza);
+    if (!lista.length) continue;
+    criar("h2", `${titulo} (${lista.length})`, paineis[origem]);
+    for (const f of lista) {
+      const item = criar("button", "", paineis[origem], "achado " + f.severity);
+      criar("strong", f.title, item);
+      const local = [ARQUIVOS[f.file], f.line && "linha " + f.line].filter(Boolean).join(", ");
+      criar("span", `Gravidade ${f.severity}, ${f.category}, ${local || "sem localização"}, origem ${f.source}`, item);
+      if (f.snippet) criar("pre", f.snippet, item);
+      criar("span", f.explanation, item);
+      criar("span", "Consequência: " + f.consequence, item);
+      criar("span", "Como corrigir: " + f.suggestion, item);
+      if (f.example) criar("pre", f.example, item);
+      if (f.line && f.file) item.onclick = () => { janela.close(); marcarLinha(f.file, f.line); };
+    }
+  }
   }
   if (dados.improved_code) {
-    criar("h2", "Código melhorado", relatorio);
-    criar("pre", dados.improved_code, relatorio);
+    criar("h2", "Código melhorado", paineis.ia);
+    criar("pre", dados.improved_code, paineis.ia);
   }
 }
 
@@ -105,10 +169,14 @@ async function revisar() {
   if (botao.disabled) return;
   botao.disabled = true;
   relatorio.textContent = "Revisando...";
+  ver.hidden = false;
+  janela.showModal();
   try {
     const resposta = await fetch("/reviews", { method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: codigo.value }) });
+      body: JSON.stringify(linguagem === "frontend"
+        ? { language: linguagem, files: Object.fromEntries(FRONT.map(n => [n, editores[n].value])) }
+        : { language: linguagem, code: editores[linguagem].value }) });
     if (resposta.status === 422) relatorio.textContent = "Envie um código com até 20.000 caracteres e que não esteja vazio.";
     else if (!resposta.ok) throw new Error();
     else mostrar(await resposta.json());
@@ -119,12 +187,39 @@ async function revisar() {
 }
 
 botao.onclick = revisar;
-codigo.onkeydown = e => { if (e.ctrlKey && e.key === "Enter") revisar(); };
+for (const [chave, [icone, nome]] of Object.entries(LINGUAGENS)) {
+  const b = criar("button", "", document.querySelector("#linguagens"));
+  criar("b", icone, b);
+  b.append(nome);
+  b.dataset.ling = chave;
+  b.onclick = () => selecionar(chave);
+}
+for (const [chave, nome] of Object.entries(ARQUIVOS)) {
+  const aba = criar("button", nome, document.querySelector("#arquivos"));
+  aba.dataset.arq = chave;
+  aba.onclick = () => selecionar(linguagem, chave);
+  const editor = criar("textarea", "", document.querySelector("#editores"));
+  editor.spellcheck = false;
+  editor.placeholder = `Cole aqui o conteúdo de ${nome}`;
+  editor.setAttribute("aria-label", nome);
+  editor.onkeydown = e => { if (e.ctrlKey && e.key === "Enter") revisar(); };
+  editores[chave] = editor;
+}
 document.querySelector("#arquivo").onchange = async e => {
-  const arquivo = e.target.files[0];
-  if (arquivo) codigo.value = await arquivo.text();
+  for (const f of e.target.files) {
+    const nome = EXTENSOES[f.name.split(".").pop().toLowerCase()];
+    if (!nome) continue;
+    editores[nome].value = await f.text();
+    if (linguagem === "frontend" && FRONT.includes(nome)) selecionar(linguagem, nome);
+    else selecionar(nome);
+  }
   e.target.value = "";
 };
+const janela = document.querySelector("#janela");
+const ver = document.querySelector("#ver");
+ver.onclick = () => janela.showModal();
+document.querySelector("#fechar").onclick = () => janela.close();
+selecionar("python");
 </script>
 </body>
 </html>

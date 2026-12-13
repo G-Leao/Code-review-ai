@@ -9,9 +9,9 @@
 
 Abra http://127.0.0.1:8000/docs e use POST /reviews.
 
-## IA (opcional, paga por uso)
-Copie `.env.example` para `.env` e preencha `ANTHROPIC_API_KEY`.
-Com a IA ativa, o código enviado é transmitido à Anthropic.
+## IA (opcional)
+Copie `.env.example` para `.env` e preencha `GEMINI_API_KEY`.
+Com a IA ativa, o código enviado é transmitido ao Google.
 
 ## Onde mexer
 - Limites e penalidades: `app/config.py`

@@ -13,4 +13,4 @@ def health_check() -> dict[str, str]:
 
 @router.post("/reviews")
 def create_review(request: ReviewRequest) -> Report:
-    return review_code(request.code)
+    return review_code(request.sources(), request.language.value)

@@ -46,7 +46,8 @@ def test_ai_is_sanitized(monkeypatch):
                    consequence="c", suggestion="s", example="")
     monkeypatch.setattr(ai, "is_configured", lambda: True)
     monkeypatch.setattr(
-        ai, "analyze", lambda code: AIResult(findings=[fake], improved_code=code))
+        ai, "analyze",
+        lambda files: AIResult(findings=[fake], improved_code="x = 1"))
     finding = review("x = 1").json()["findings"][0]
     assert (finding["source"], finding["certainty"], finding["line"]) == ("ia", "possivel", None)
 

@@ -2,7 +2,7 @@
 name = "code-review-ai"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi[standard]", "anthropic", "python-dotenv"]
+dependencies = ["fastapi[standard]", "google-genai", "tinycss2", "tree-sitter", "tree-sitter-javascript", "python-dotenv"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
