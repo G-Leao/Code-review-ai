@@ -4,6 +4,8 @@
     python -m app.cli review --diff mudancas.patch --format json
     python -m app.cli pr https://github.com/owner/repo/pull/123
     python -m app.cli pr owner/repo#123 --publish   # só posta com a flag
+    python -m app.cli zip projeto.zip
+    python -m app.cli repo https://github.com/owner/repo
 
 Sem --publish, o comando `pr` é dry-run: busca o diff, revisa e mostra
 o que seria postado, sem enviar nada ao GitHub. O token (obrigatório
@@ -19,6 +21,22 @@ from pathlib import Path
 
 from app.diff_review import SEVERITIES, analyze_diff
 from app.github_pr import DEFAULT_MAX_COMMENTS, GitHubError, review_pull_request
+from app.repo_review import ZipReviewError
+from app.services.repo_service import (
+    review_github_repository,
+    review_repository_zip,
+)
+
+
+def _report_options(parser) -> None:
+    parser.add_argument("--format", choices=["markdown", "json"],
+                        default="markdown")
+    parser.add_argument("--fail-on", choices=[*SEVERITIES, "never"],
+                        default="alta",
+                        help="Severidade mínima que reprova (padrão: alta)")
+    parser.add_argument("--output", help="Grava o relatório neste arquivo")
+    parser.add_argument("--no-ai", action="store_true",
+                        help="Não usa a IA opcional, só as regras locais")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,10 +66,25 @@ def main(argv: list[str] | None = None) -> int:
                     default="alta",
                     help="Severidade mínima que reprova (padrão: alta)")
     pr.add_argument("--output", help="Grava o relatório neste arquivo")
+    zip_cmd = sub.add_parser(
+        "zip", help="Revisa um projeto inteiro enviado como .zip")
+    zip_cmd.add_argument("archive", help="Arquivo .zip do projeto")
+    _report_options(zip_cmd)
+
+    repo_cmd = sub.add_parser(
+        "repo", help="Revisa um repositório público do GitHub pela URL")
+    repo_cmd.add_argument("reference",
+                          help="URL do repositório ou owner/repo")
+    repo_cmd.add_argument("--ref", default="",
+                          help="Branch, tag ou commit (padrão: branch principal)")
+    _report_options(repo_cmd)
+
     args = parser.parse_args(argv)
 
     if args.command == "pr":
         return _review_pr(args)
+    if args.command in ("zip", "repo"):
+        return _review_repository(args)
 
     try:
         text = (sys.stdin.read() if args.diff == "-"
@@ -98,6 +131,28 @@ def _review_pr(args) -> int:
             f"Review do GitHub: {result['review_event']} · "
             f"{len(result['inline_comments'])} comentário(s) inline · "
             f"{mode}.\n")
+    if args.output:
+        Path(args.output).write_text(rendered, encoding="utf-8")
+    else:
+        print(rendered)
+    return _exit_code(report, args.fail_on)
+
+
+
+def _review_repository(args) -> int:
+    try:
+        if args.command == "zip":
+            data = Path(args.archive).read_bytes()
+            report = review_repository_zip(
+                data, use_ai=not args.no_ai, reference=args.archive)
+        else:
+            report = review_github_repository(
+                args.reference, ref=args.ref, use_ai=not args.no_ai)
+    except (OSError, ValueError, GitHubError, ZipReviewError) as error:
+        print(f"Erro: {error}", file=sys.stderr)
+        return 2
+    rendered = (json.dumps(report, ensure_ascii=False, indent=2)
+                if args.format == "json" else report["markdown"])
     if args.output:
         Path(args.output).write_text(rendered, encoding="utf-8")
     else:

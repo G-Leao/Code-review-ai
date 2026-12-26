@@ -55,7 +55,7 @@ de pull requests, em etapas com merge entre cada uma.
   `GET /rules`). Achado suprimido pela configuração é contado no
   relatório, nunca some em silêncio.
 
-## Fase 4 — Qualidade e demo no ar (esta entrega)
+## Fase 4 — Qualidade e demo no ar (concluída, PR #4)
 
 - Ruff limpo no repositório inteiro, com o conjunto de regras
   explícito no `pyproject.toml`; workflow de CI (testes + ruff)
@@ -76,7 +76,34 @@ de pull requests, em etapas com merge entre cada uma.
 - README com exemplo real de revisão (saída de verdade do motor) e a
   descrição da tela, sem prometer captura que não existe.
 
-## Fase 5 — Escala
+## Fase 5 — Repositório inteiro: zip e URL (esta entrega)
+
+- Upload de `.zip` do projeto (`POST /reviews/zip`, tela e CLI
+  `python -m app.cli zip projeto.zip`): leitura em memória, sem
+  extrair para o disco e sem executar nada do projeto. Limites duros
+  contra zip slip (caminho absoluto, `..`, barra invertida), zip bomb
+  (teto comprimido/descompactado, taxa de compressão, número de
+  entradas), symlink e arquivo criptografado. `node_modules`, `.git`,
+  `.venv`, `dist` e afins, binários e arquivos grandes ficam fora e
+  são contados como ignorados no resumo.
+- Repositório público pela URL (`POST /reviews/github-repo`, tela e
+  CLI `python -m app.cli repo https://github.com/owner/repo`): só
+  referência do GitHub é aceita, o download sai da API oficial
+  (zipball, com branch/tag/commit opcional) com teto de tamanho
+  durante a leitura. Token só do ambiente, para rate limit maior ou
+  repositório privado ao qual ele já tem acesso.
+- As mesmas regras da revisão de diff rodam no repositório inteiro,
+  com arquivo e linha exatos; `.env` versionado é crítico e
+  `.env.example` é modelo, não achado. Relatório agrupado por
+  arquivo, com severidade e pior severidade por arquivo, mais o
+  resumo do projeto: arquivos/linhas analisados, linguagens, testes,
+  manifestos, README, licença e CI.
+- IA opcional por cima com contexto redigido e limitado (`.env`
+  nunca entra, segredo sai como `[REDIGIDO]`), achados validados
+  contra arquivo e linha reais e resumo executivo do projeto.
+- Histórico local também para essas revisões (fora da demo).
+
+## Fase 6 — Escala
 
 - Mais linguagens nas regras (TypeScript, Java, Go) e regras por AST
   também no diff, usando o conteúdo completo dos arquivos alterados.

@@ -225,3 +225,75 @@ class HistoryPage(BaseModel):
 
 class HistoryDetail(HistoryItem):
     report: DiffReport
+
+
+class RepositorySummary(BaseModel):
+    files_analyzed: int
+    total_entries: int
+    skipped: dict[str, int] = {}
+    skipped_total: int = 0
+    total_lines: int
+    languages: list[dict] = []
+    test_files: int = 0
+    manifests: list[str] = []
+    has_readme: bool = False
+    has_license: bool = False
+    has_ci: bool = False
+    has_tests: bool = False
+
+
+class RepositoryFileDetail(BaseModel):
+    path: str
+    lines: int
+    counts: dict[str, int]
+    findings: int
+    worst_severity: Severity | None = None
+
+
+class RepositoryInfo(BaseModel):
+    owner: str
+    repo: str
+    ref: str | None = None
+    url: str
+
+
+class RepositoryReport(DiffReport):
+    """Relatório de repositório inteiro (zip ou GitHub)."""
+
+    source: str = "zip"
+    reference: str = ""
+    project_summary: RepositorySummary
+    files_detail: list[RepositoryFileDetail] = []
+    findings_truncated: int = 0
+    repository: RepositoryInfo | None = None
+
+
+class GitHubRepositoryReviewRequest(BaseModel):
+    """Repositório público pela URL ou owner/repo. Só leitura."""
+
+    model_config = {"extra": "forbid"}
+
+    url: str | None = None
+    owner: str | None = None
+    repo: str | None = None
+    ref: Annotated[str, Field(max_length=200)] = ""
+    use_ai: bool = True
+    project: ProjectName = "padrao"
+    save_history: bool = True
+
+    @model_validator(mode="after")
+    def exactly_one_reference(self):
+        by_parts = [self.owner, self.repo]
+        if bool(self.url) == all(part is not None for part in by_parts):
+            raise ValueError(
+                "Informe a url do repositório ou owner e repo "
+                "(só um jeito).")
+        if any(part is not None for part in by_parts) and not all(
+                part is not None for part in by_parts):
+            raise ValueError("owner e repo vão juntos.")
+        return self
+
+    def reference(self):
+        if self.url:
+            return self.url
+        return {"owner": self.owner, "repo": self.repo}

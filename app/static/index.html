@@ -64,13 +64,15 @@ pre { overflow: auto; background: var(--tinta); color: var(--papel); padding: 12
 </head>
 <body>
 <main>
-  <h1>Manda o diff.</h1>
-  <p class="lead">Reviso código colado, diff unificado ou pull request do GitHub, com veredito de revisor, relatório navegável e histórico local das revisões.</p>
+  <h1>Manda o código.</h1>
+  <p class="lead">Reviso código colado, diff unificado, pull request, um projeto inteiro em .zip ou um repositório público do GitHub pela URL, com veredito de revisor, relatório navegável e histórico local das revisões.</p>
 
   <nav class="modos" aria-label="Modo de revisão">
     <button data-modo="codigo" aria-pressed="false">Código</button>
     <button data-modo="diff" aria-pressed="true">Diff</button>
     <button data-modo="pr" aria-pressed="false">Pull request</button>
+    <button data-modo="zip" aria-pressed="false">Projeto (.zip)</button>
+    <button data-modo="repo" aria-pressed="false">Repositório</button>
     <button data-modo="historico" aria-pressed="false">Histórico</button>
   </nav>
 
@@ -148,6 +150,37 @@ pre { overflow: auto; background: var(--tinta); color: var(--papel); padding: 12
     </div>
   </section>
 
+
+  <section class="painel" id="painel-zip" hidden>
+    <h2>Projeto inteiro (.zip)</h2>
+    <p>Envie o zip do projeto: leio em memória, sem executar nada, ignorando dependências, binários e arquivos gerados. Limite de 10 MB comprimido.</p>
+    <div class="acoes">
+      <label class="botao">Escolher arquivo .zip<input type="file" id="zip-arquivo" accept=".zip,application/zip"></label>
+      <span class="contagem" id="zip-nome">Nenhum arquivo escolhido</span>
+    </div>
+    <div class="acoes">
+      <button class="primario" id="revisar-zip">Revisar projeto</button>
+      <label class="check"><input type="checkbox" id="zip-ia" checked> Usar IA quando configurada</label>
+      <label class="check"><input type="checkbox" id="zip-salvar" checked> Salvar no histórico</label>
+    </div>
+  </section>
+
+  <section class="painel" id="painel-repo" hidden>
+    <h2>Repositório público do GitHub</h2>
+    <p>Revisão em modo de leitura do repositório inteiro, a partir da URL. Nada é publicado.</p>
+    <label class="campo">URL do repositório
+      <input type="url" id="repo-url" placeholder="https://github.com/owner/repo">
+    </label>
+    <label class="campo">Branch, tag ou commit (opcional)
+      <input type="text" id="repo-ref" placeholder="main">
+    </label>
+    <div class="acoes">
+      <button class="primario" id="revisar-repo">Revisar repositório</button>
+      <label class="check"><input type="checkbox" id="repo-ia" checked> Usar IA quando configurada</label>
+      <label class="check"><input type="checkbox" id="repo-salvar" checked> Salvar no histórico</label>
+    </div>
+  </section>
+
   <section class="painel" id="painel-historico" hidden>
     <h2>Histórico de revisões</h2>
     <div class="projeto">
@@ -197,7 +230,7 @@ for (const botao of document.querySelectorAll("[data-modo]")) {
   botao.onclick = () => {
     for (const outro of document.querySelectorAll("[data-modo]"))
       outro.setAttribute("aria-pressed", outro === botao);
-    for (const modo of ["codigo", "diff", "pr", "historico"])
+    for (const modo of ["codigo", "diff", "pr", "zip", "repo", "historico"])
       $("#painel-" + modo).hidden = modo !== botao.dataset.modo;
     if (botao.dataset.modo === "historico") carregarHistorico();
   };
@@ -287,6 +320,21 @@ function mostrarRelatorio(dados, extras) {
     + (dados.suppressed_findings ? " · Suprimidos pela configuração: " + dados.suppressed_findings : "")
     + (dados.history_id ? " · Histórico #" + dados.history_id : ""), caixa, "contagem");
   if (extras) criar("p", extras, caixa, "contagem");
+  if (dados.project_summary) {
+    const resumoProjeto = dados.project_summary;
+    const linguagens = (resumoProjeto.languages || [])
+      .map((item) => item.language + " (" + item.files + ")").join(", ");
+    criar("p", "Projeto: " + resumoProjeto.files_analyzed + " arquivo(s) analisado(s), "
+      + resumoProjeto.total_lines + " linha(s)"
+      + (linguagens ? " · " + linguagens : "")
+      + " · " + resumoProjeto.test_files + " arquivo(s) de teste"
+      + " · README " + (resumoProjeto.has_readme ? "sim" : "não")
+      + " · Licença " + (resumoProjeto.has_license ? "sim" : "não")
+      + " · CI " + (resumoProjeto.has_ci ? "sim" : "não")
+      + (resumoProjeto.skipped_total
+        ? " · " + resumoProjeto.skipped_total + " entrada(s) ignorada(s)" : ""),
+      caixa, "contagem");
+  }
   if (dados.ai_summary) {
     criar("h3", "Resumo da IA", caixa);
     criar("p", dados.ai_summary, caixa);
@@ -392,6 +440,36 @@ $("#revisar-pr").onclick = (evento) => executar(evento.currentTarget, async () =
   mostrarRelatorio(dados.report,
     "Modo de leitura: " + dados.inline_comments.length
     + " comentário(s) inline seriam postados, nada foi publicado.");
+});
+
+$("#zip-arquivo").onchange = (evento) => {
+  const arquivo = evento.target.files[0];
+  $("#zip-nome").textContent = arquivo
+    ? arquivo.name + " (" + Math.max(1, Math.round(arquivo.size / 1024)) + " KB)"
+    : "Nenhum arquivo escolhido";
+};
+
+$("#revisar-zip").onclick = (evento) => executar(evento.currentTarget, async () => {
+  const arquivo = $("#zip-arquivo").files[0];
+  if (!arquivo) throw new Error("Escolha um arquivo .zip primeiro.");
+  const formulario = new FormData();
+  formulario.append("file", arquivo);
+  formulario.append("use_ai", $("#zip-ia").checked);
+  formulario.append("project", projetoAtual());
+  formulario.append("save_history", $("#zip-salvar").checked);
+  const dados = await pedir("/reviews/zip", { method: "POST", body: formulario });
+  mostrarRelatorio(dados);
+});
+
+$("#revisar-repo").onclick = (evento) => executar(evento.currentTarget, async () => {
+  const dados = await postar("/reviews/github-repo", {
+    url: $("#repo-url").value.trim(), ref: $("#repo-ref").value.trim(),
+    use_ai: $("#repo-ia").checked, project: projetoAtual(),
+    save_history: $("#repo-salvar").checked });
+  mostrarRelatorio(dados, dados.repository
+    ? "Repositório " + dados.repository.owner + "/" + dados.repository.repo
+      + (dados.repository.ref ? " @ " + dados.repository.ref : "") + "."
+    : null);
 });
 
 async function carregarHistorico() {
