@@ -69,7 +69,7 @@ def review_code(files: dict[str, str], language: str) -> Report:
             result = ai.analyze(files)
             findings += [sanitize(f, files) for f in result.findings]
             improved, status = result.improved_code, "concluida"
-        except Exception as error:  # qualquer falha externa mantém o relatório
+        except Exception as error:  # noqa: BLE001 - falha externa mantém o relatório
             code = getattr(error, "code", None) or getattr(error, "status_code", None)
             logger.warning("Falha na IA: %s %s %s", type(error).__name__, code, error)
             status = "limite" if code == 429 else "falhou"
@@ -79,7 +79,7 @@ def review_code(files: dict[str, str], language: str) -> Report:
     def score(items):
         return max(0, 100 - sum(PENALTIES[f.severity] for f in items))
 
-    categories = {c: None for c in (f.category for f in findings)}
+    categories = dict.fromkeys(f.category for f in findings)
     if not broken:
         categories |= {c: score([f for f in local if f.category == c]) for c in covered}
     order = list(Severity)

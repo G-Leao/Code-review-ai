@@ -37,7 +37,7 @@ de pull requests, em etapas com merge entre cada uma.
 - Modo CI: workflow de exemplo no README (o arquivo
   `.github/workflows/code-review.yml` é criado manualmente no GitHub).
 
-## Fase 3 — Interface e histórico (esta entrega)
+## Fase 3 — Interface e histórico (concluída, PR #3)
 
 - Tela web com modos Código, Diff, Pull request e Histórico: colar diff
   (ou abrir arquivo `.diff`) ou URL de PR e ver o relatório navegável,
@@ -55,12 +55,26 @@ de pull requests, em etapas com merge entre cada uma.
   `GET /rules`). Achado suprimido pela configuração é contado no
   relatório, nunca some em silêncio.
 
-## Fase 4 — Qualidade e demo no ar
+## Fase 4 — Qualidade e demo no ar (esta entrega)
 
-- CI verde (testes + ruff), remover `code_review_ai.egg-info/` do repo,
-  corrigir o topic `phyton` para `python` no About.
-- Deploy gratuito da API + tela, com demo pública e limite de uso.
-- README com exemplos reais de revisão e capturas da tela.
+- Ruff limpo no repositório inteiro, com o conjunto de regras
+  explícito no `pyproject.toml`; workflow de CI (testes + ruff)
+  pronto em `docs/CI.md` para eu criar em `.github/workflows/ci.yml`
+  pela interface do GitHub.
+- `code_review_ai.egg-info/` fora do repositório e `*.egg-info/` no
+  `.gitignore`; topic `phyton` → `python` no About eu corrijo pela
+  interface (engrenagem ao lado de About).
+- Limite de uso para exposição pública: rate limit por IP
+  (`CODE_REVIEW_RATE_LIMIT_PER_MINUTE`, padrão 20/min na demo),
+  limite de tamanho de payload (`CODE_REVIEW_MAX_PAYLOAD_BYTES`) e
+  modo demo (`CODE_REVIEW_DEMO_MODE`) que desliga publicar em PR, o
+  histórico compartilhado e a escrita de configuração por projeto.
+- Deploy gratuito pronto: `render.yaml` (Blueprint free, health
+  check em `/health`) e passo a passo em `docs/DEPLOY.md`. A demo só
+  ganha URL depois que eu fizer o deploy; sem chave do Gemini ela
+  roda só com as regras locais.
+- README com exemplo real de revisão (saída de verdade do motor) e a
+  descrição da tela, sem prometer captura que não existe.
 
 ## Fase 5 — Escala
 

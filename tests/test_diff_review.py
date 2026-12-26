@@ -2,8 +2,12 @@ import io
 import json
 
 from app import cli
-from app.diff_review import (analyze_diff, parse_unified_diff,
-                             redact_diff_for_ai, sanitize_ai_findings)
+from app.diff_review import (
+    analyze_diff,
+    parse_unified_diff,
+    redact_diff_for_ai,
+    sanitize_ai_findings,
+)
 
 DIFF_RISCO = """diff --git a/app/auth.py b/app/auth.py
 --- a/app/auth.py
@@ -135,3 +139,27 @@ def test_cli_aprova_diff_limpo(monkeypatch, capsys):
 def test_cli_diff_invalido(monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO("não é um diff"))
     assert cli.main(["review"]) == 2
+
+
+def _diff_com_linha(linha):
+    return ("diff --git a/app/banco.py b/app/banco.py\n"
+            "--- a/app/banco.py\n+++ b/app/banco.py\n"
+            f"@@ -0,0 +1 @@\n+{linha}\n")
+
+
+def test_sql_concatenado_dispara():
+    for linha in (
+            'cursor.execute("SELECT * FROM pedidos WHERE id = " + pedido_id)',
+            'cursor.execute(f"SELECT * FROM pedidos WHERE id = {pedido_id}")',
+            'cursor.execute("DELETE FROM pedidos WHERE id = %s" % pedido_id)',
+            "db.query(`SELECT * FROM pedidos WHERE id = ${pedido_id}`)"):
+        titles = [f["title"] for f in
+                  analyze_diff(_diff_com_linha(linha))["findings"]]
+        assert "SQL montado com concatenação" in titles, linha
+
+
+def test_sql_parametrizado_nao_dispara():
+    linha = 'cursor.execute("SELECT * FROM pedidos WHERE id = %s", (pedido_id,))'
+    titles = [f["title"] for f in
+              analyze_diff(_diff_com_linha(linha))["findings"]]
+    assert "SQL montado com concatenação" not in titles

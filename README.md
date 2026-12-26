@@ -15,7 +15,7 @@
 
 ---
 
-> **Status:** projeto em desenvolvimento, pensado para **uso local**. Não há demo pública publicada neste repositório. Não possui autenticação nem limitação de requisições, portanto não deve ser exposto publicamente sem proteções adicionais.
+> **Status:** projeto em desenvolvimento. O uso principal é **local** (com histórico e publicação em PR). Para exposição pública existe o **modo demo** (`CODE_REVIEW_DEMO_MODE=true`): rate limit por IP, limite de payload, publicação em PR desligada e histórico não compartilhado. O deploy gratuito está pronto em `render.yaml` + [docs/DEPLOY.md](docs/DEPLOY.md) — a demo pública ganha URL quando eu fizer esse deploy; até lá, não há link de demo para anunciar.
 
 ## Sobre o projeto
 
@@ -29,6 +29,65 @@ A ferramenta combina duas abordagens complementares:
 A proposta não é apenas apontar erros, mas explicar por que eles representam um problema, quais consequências podem gerar e como corrigi-los.
 
 > **Não basta encontrar o erro. É preciso entender por que ele existe e como evitá-lo novamente.**
+
+## Exemplo real de revisão
+
+Saída de verdade do motor (regras locais, sem IA) para um diff que
+adiciona `app/pagamentos.py` com uma chave escrita no código (valor
+falso, de exemplo), SQL concatenado, TLS desligado e `eval`:
+
+```bash
+git diff | python -m app.cli review   # saída 1: há bloqueios
+```
+
+````markdown
+# Revisão de código
+
+**Veredito:** Mudanças solicitadas · **Nota:** 0/100 · **Bloqueios:** 5
+
+Achados: 2 críticos, 3 altos, 1 médios, 1 baixos em 1 arquivo(s).
+
+## [Crítica] Possível credencial no código
+
+`app/pagamentos.py:3` · seguranca · confirmado · fonte: estatica
+
+A linha contém algo com formato de token ou chave privada.
+
+**Consequência:** Quem tiver acesso ao repositório pode usar essa credencial.
+
+**Sugestão:** Revogue a credencial, remova do histórico e use variável de ambiente.
+
+```
+[REDIGIDO]
+```
+
+## [Alta] SQL montado com concatenação
+
+`app/pagamentos.py:6` · seguranca · possivel · fonte: estatica
+
+...
+cursor.execute("SELECT * FROM pedidos WHERE id = " + pedido_id)
+...
+````
+
+O relatório completo desse exemplo tem 7 achados: os dois de segredo
+na linha 3 (o trecho sai sempre como `[REDIGIDO]`, inclusive para a
+IA), SQL concatenado (linha 6), verificação TLS desligada (linha 7),
+`eval` (linha 8), argumento padrão mutável (linha 5) e código novo
+sem teste correspondente. Query parametrizada
+(`"... WHERE id = %s", (pedido_id,)`) não dispara a regra de SQL.
+
+## A tela
+
+A interface (`app/static/index.html`, servida em `/`) abre com o
+título "Manda o diff." e quatro modos: **Código**, **Diff**, **Pull
+request** e **Histórico**. No topo ficam o projeto e a severidade
+mínima, com o painel de regras do projeto; o relatório aparece
+embaixo, com veredito, nota, contagem por severidade, arquivos
+alterados, filtro e busca nos achados, e botões para copiar ou
+baixar o Markdown. Não tenho captura de tela versionada neste
+repositório — a forma de ver a tela é rodar o projeto (ou abrir a
+demo, quando ela estiver no ar).
 
 ## Funcionalidades
 
@@ -164,18 +223,21 @@ Code-review-ai/
 │   ├── cli.py             # CLI: review (diff local) e pr (GitHub, dry-run/--publish)
 │   ├── diff_review.py     # motor de revisão de diff (Fase 1)
 │   ├── github_pr.py       # integração GitHub/PR (Fase 2, só biblioteca padrão)
-│   ├── config.py          # limites, penalidades e modelo de IA
+│   ├── history.py         # histórico local e config. por projeto (SQLite)
+│   ├── limits.py          # rate limit por IP e limite de payload (demo)
+│   ├── config.py          # limites, penalidades, modelo de IA e modo demo
 │   └── main.py            # aplicação FastAPI; serve a interface em /
-├── tests/
-│   ├── test_api.py
-│   └── test_languages.py
+├── docs/
+│   ├── PLANO.md           # plano de evolução em fases
+│   ├── DEPLOY.md          # deploy gratuito da demo (Render)
+│   └── CI.md              # workflow de CI (testes + ruff)
+├── tests/                 # API, linguagens, diff, PR, histórico e demo
+├── render.yaml            # Blueprint da demo no Render (plano free)
 ├── .env.example
 ├── .gitignore
 ├── pyproject.toml
 └── README.md
 ```
-
-> Observação: a pasta `code_review_ai.egg-info/` está versionada no repositório; ela é gerada pela instalação em modo editável e normalmente não precisa ser commitada (vale adicioná-la ao `.gitignore`).
 
 ## Stack tecnológica
 
@@ -249,6 +311,9 @@ Copie `.env.example` para `.env` e preencha as variáveis (somente os nomes):
 | `GEMINI_API_KEY` | Não | Habilita a análise com Google Gemini; sem ela, só roda a análise estática |
 | `AI_MODEL` | Não | Modelo do Gemini a usar (há um padrão definido em `app/config.py`) |
 | `GITHUB_TOKEN` | Não | Revisar PR privado e publicar review no GitHub; sem ele, só PR público em dry-run |
+| `CODE_REVIEW_DEMO_MODE` | Não | `true` liga o modo demo público: sem publicar em PR, sem histórico compartilhado, config. por projeto só leitura e rate limit padrão |
+| `CODE_REVIEW_RATE_LIMIT_PER_MINUTE` | Não | Escritas por minuto por IP (0 = sem limite); na demo o padrão é 20 |
+| `CODE_REVIEW_MAX_PAYLOAD_BYTES` | Não | Tamanho máximo do corpo da requisição em bytes (padrão: 1.000.000; acima disso, HTTP 413) |
 
 Reinicie a aplicação após alterar o `.env`.
 
@@ -262,6 +327,18 @@ fastapi dev app/main.py
 
 - Interface web: http://127.0.0.1:8000
 - Documentação interativa da API: http://127.0.0.1:8000/docs
+
+### Demo pública (deploy gratuito)
+
+O `render.yaml` na raiz descreve a demo no plano gratuito do Render
+(API + tela no mesmo serviço, health check em `/health`, modo demo
+ligado). O passo a passo que eu sigo está em
+[docs/DEPLOY.md](docs/DEPLOY.md), incluindo os limites honestos do
+plano free: cold start de cerca de um minuto depois de dormir,
+disco efêmero e rate limit em memória. Sem `GEMINI_API_KEY` no
+painel, a demo roda só com as regras locais. A URL pública só existe
+depois do deploy — quando ela estiver no ar, eu coloco o link aqui e
+no About do repositório.
 
 ## API
 
@@ -418,22 +495,27 @@ jobs:
 pytest
 ```
 
-A suíte (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py` e `tests/test_history_api.py`) cobre, além da revisão de código colado: parser e regras de diff, parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto e os marcadores da tela. Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
+A suíte tem 53 testes (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py`, `tests/test_history_api.py` e `tests/test_demo_limits.py`) e cobre, além da revisão de código colado: parser e regras de diff (incluindo SQL concatenado vs. parametrizado), parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto, os marcadores da tela e os limites da demo (rate limit 429 com `Retry-After`, payload 413, publicação e histórico desligados no modo demo). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
 
-Lint com Ruff (dependência de desenvolvimento):
+Lint com Ruff (dependência de desenvolvimento), com o conjunto de
+regras explícito no `pyproject.toml`:
 
 ```bash
 ruff check .
 ```
+
+Os mesmos dois comandos rodam na CI — o workflow está em
+[docs/CI.md](docs/CI.md) para eu criar em `.github/workflows/ci.yml`
+pela interface do GitHub.
 
 ## Limitações atuais
 
 - A análise estática depende das regras implementadas para cada linguagem (listadas acima); ela não cobre, por exemplo, outros idiomas além de Python/HTML/CSS/JavaScript.
 - A IA pode produzir sugestões incorretas ou incompletas.
 - A pontuação não representa uma auditoria completa de segurança.
-- Não existe autenticação nem limitação de requisições; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas.
-- A aplicação foi projetada para uso local, não para exposição pública sem proteções adicionais.
-- Não há CI configurada nem demo pública neste repositório.
+- Não existe autenticação; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas. Por isso, exposição pública só no modo demo, que desliga histórico, publicação em PR e escrita de configuração, com rate limit por IP e limite de payload.
+- O rate limit é em memória e por instância (zera ao reiniciar): suficiente para a demo gratuita, não é proteção de produção.
+- A demo pública ainda não está no ar: o deploy está pronto (`render.yaml` + [docs/DEPLOY.md](docs/DEPLOY.md)) e a URL entra aqui depois que eu subir. O workflow de CI também está pronto em [docs/CI.md](docs/CI.md), para eu criar pela interface do GitHub.
 
 ## Roadmap
 
@@ -443,7 +525,9 @@ ruff check .
 - [x] Histórico de revisões
 - [ ] Suporte a projetos com múltiplos arquivos e estruturas maiores
 - [x] Relatórios de qualidade exportáveis (Markdown pela tela)
-- [ ] Autenticação e limitação de requisições para uso público
+- [x] Limitação de requisições e modo demo para uso público
+- [ ] Autenticação (histórico com dono)
+- [ ] Demo pública no ar (deploy pronto, falta eu subir)
 
 ## Licença
 

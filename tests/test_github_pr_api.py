@@ -2,6 +2,7 @@
 
 A chamada ao GitHub é mockada na borda da rota — sem rede real.
 """
+import pytest
 from fastapi.testclient import TestClient
 
 from app.api import routes
@@ -10,8 +11,6 @@ from app.main import app
 
 client = TestClient(app)
 
-
-import pytest
 
 
 @pytest.fixture(autouse=True)
