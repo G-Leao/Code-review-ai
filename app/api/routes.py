@@ -1,5 +1,9 @@
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
 
+from fastapi import APIRouter, HTTPException, Query
+
+from app import history
+from app.diff_review import rule_catalog
 from app.github_pr import GitHubError
 from app.schemas.review import (
     DiffReport,
@@ -7,8 +11,13 @@ from app.schemas.review import (
     GitHubPrPublishRequest,
     GitHubPrReport,
     GitHubPrReviewRequest,
+    HistoryDetail,
+    HistoryPage,
+    ProjectSettings,
+    ProjectSettingsUpdate,
     Report,
     ReviewRequest,
+    RuleInfo,
 )
 from app.services.diff_service import review_diff
 from app.services.github_pr_service import review_github_pr
@@ -29,10 +38,25 @@ def create_review(request: ReviewRequest) -> Report:
 
 @router.post("/reviews/diff")
 def create_diff_review(request: DiffReviewRequest) -> DiffReport:
+    project = request.project.strip() or "padrao"
+    settings = history.get_settings(project)
     try:
-        return DiffReport(**review_diff(request.diff, use_ai=request.use_ai))
+        result = review_diff(request.diff, use_ai=request.use_ai,
+                             project=project, settings=settings)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    if request.save_history:
+        title = request.title.strip() or _diff_title(result)
+        result["history_id"] = history.save_review(
+            "diff", title, project, result)
+    return DiffReport(**result)
+
+
+def _diff_title(result: dict) -> str:
+    files = result.get("files") or []
+    if len(files) == 1:
+        return f"Diff de {files[0]['path']}"
+    return f"Diff com {len(files)} arquivos"
 
 
 @router.post("/reviews/github-pr")
@@ -50,13 +74,72 @@ def publish_github_pr_review(
 
 
 def _github_pr(request: GitHubPrReviewRequest, publish: bool) -> GitHubPrReport:
+    project = request.project.strip() or "padrao"
+    settings = history.get_settings(project)
     try:
         result = review_github_pr(request.reference(), publish=publish,
                                   use_ai=request.use_ai,
-                                  max_comments=request.max_comments)
+                                  max_comments=request.max_comments,
+                                  project=project, settings=settings)
     except GitHubError as error:
         raise HTTPException(status_code=error.status_code,
                             detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    if request.save_history:
+        pull = result["pull_request"]
+        title = f"{pull['owner']}/{pull['repo']}#{pull['number']}"
+        result["history_id"] = history.save_review(
+            "github_pr", title, project, result["report"],
+            reference=pull["url"])
+        result["report"]["history_id"] = result["history_id"]
     return GitHubPrReport(**result)
+
+
+@router.get("/rules")
+def list_rules() -> list[RuleInfo]:
+    """Catálogo de regras configuráveis por projeto."""
+    return [RuleInfo(**rule) for rule in rule_catalog()]
+
+
+@router.get("/projects/{project}/settings")
+def get_project_settings(project: str) -> ProjectSettings:
+    return ProjectSettings(**history.get_settings(project))
+
+
+@router.put("/projects/{project}/settings")
+def update_project_settings(project: str,
+                            request: ProjectSettingsUpdate) -> ProjectSettings:
+    saved = history.save_settings(project, {
+        "min_severity": request.min_severity.value,
+        "disabled_categories": request.disabled_categories,
+        "disabled_rules": request.disabled_rules,
+    })
+    return ProjectSettings(**saved)
+
+
+@router.get("/history")
+def list_history(
+        q: str = "", project: str = "", verdict: str = "",
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0) -> HistoryPage:
+    return HistoryPage(**history.list_reviews(
+        query=q, project=project, verdict=verdict,
+        limit=limit, offset=offset))
+
+
+@router.get("/history/{review_id}")
+def get_history(review_id: int) -> HistoryDetail:
+    item = history.get_review(review_id)
+    if item is None:
+        raise HTTPException(status_code=404,
+                            detail="Revisão não encontrada no histórico.")
+    return HistoryDetail(**item)
+
+
+@router.delete("/history/{review_id}")
+def delete_history(review_id: int) -> dict[str, bool]:
+    if not history.delete_review(review_id):
+        raise HTTPException(status_code=404,
+                            detail="Revisão não encontrada no histórico.")
+    return {"deleted": True}

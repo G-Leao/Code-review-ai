@@ -77,9 +77,15 @@ class Report(BaseModel):
     improved_code: str | None
 
 
+ProjectName = Annotated[str, Field(min_length=1, max_length=80)]
+
+
 class DiffReviewRequest(BaseModel):
     diff: Annotated[str, Field(min_length=1, max_length=MAX_DIFF_CHARS)]
     use_ai: bool = True
+    project: ProjectName = "padrao"
+    title: Annotated[str, Field(max_length=160)] = ""
+    save_history: bool = True
 
 
 class DiffFileSummary(BaseModel):
@@ -100,6 +106,10 @@ class DiffReport(BaseModel):
     files: list[DiffFileSummary]
     findings: list[Finding]
     markdown: str
+    project: str = "padrao"
+    min_severity: str = "baixa"
+    suppressed_findings: int = 0
+    history_id: int | None = None
 
 
 class GitHubPrReviewRequest(BaseModel):
@@ -114,6 +124,8 @@ class GitHubPrReviewRequest(BaseModel):
     number: int | None = None
     use_ai: bool = True
     max_comments: Annotated[int, Field(ge=1, le=100)] = 30
+    project: ProjectName = "padrao"
+    save_history: bool = True
 
     @model_validator(mode="after")
     def exactly_one_reference(self):
@@ -170,3 +182,46 @@ class GitHubPrReport(BaseModel):
     summary_only_findings: int
     report: DiffReport
     published_review: PublishedReview | None = None
+    history_id: int | None = None
+
+
+class ProjectSettings(BaseModel):
+    project: str
+    min_severity: Severity = Severity.BAIXA
+    disabled_categories: list[Annotated[str, Field(max_length=40)]] = []
+    disabled_rules: list[Annotated[str, Field(max_length=80)]] = []
+
+
+class ProjectSettingsUpdate(BaseModel):
+    min_severity: Severity = Severity.BAIXA
+    disabled_categories: list[Annotated[str, Field(max_length=40)]] = []
+    disabled_rules: list[Annotated[str, Field(max_length=80)]] = []
+
+
+class RuleInfo(BaseModel):
+    id: str
+    title: str
+    category: str
+    severity: Severity
+
+
+class HistoryItem(BaseModel):
+    id: int
+    created_at: str
+    kind: str
+    project: str
+    title: str
+    reference: str
+    verdict: str
+    score: int
+    blockers: int
+    findings_count: int
+
+
+class HistoryPage(BaseModel):
+    total: int
+    items: list[HistoryItem]
+
+
+class HistoryDetail(HistoryItem):
+    report: DiffReport

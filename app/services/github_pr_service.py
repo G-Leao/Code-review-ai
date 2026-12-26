@@ -8,10 +8,13 @@ from app.services.diff_service import review_diff
 
 
 def review_github_pr(reference, publish: bool = False, use_ai: bool = True,
-                     max_comments: int = DEFAULT_MAX_COMMENTS) -> dict:
+                     max_comments: int = DEFAULT_MAX_COMMENTS,
+                     project: str = "padrao",
+                     settings: dict | None = None) -> dict:
     return review_pull_request(
         reference,
         publish=publish,
         max_comments=max_comments,
-        analyzer=lambda diff: review_diff(diff, use_ai=use_ai),
+        analyzer=lambda diff: review_diff(
+            diff, use_ai=use_ai, project=project, settings=settings),
     )
