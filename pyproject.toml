@@ -1,6 +1,6 @@
 [project]
 name = "code-review-ai"
-version = "0.1.0"
+version = "0.4.0"
 requires-python = ">=3.12"
 dependencies = ["fastapi[standard]", "google-genai", "tinycss2", "tree-sitter", "tree-sitter-javascript", "python-dotenv"]
 
@@ -13,3 +13,12 @@ include = ["app*"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+# Conjunto explícito para a CI não mudar de comportamento quando o
+# ruff atualizar os padrões dele. E501 (tamanho de linha) fica fora:
+# as linhas longas aqui são textos de explicação dos achados.
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "BLE", "ISC", "PIE", "FURB", "B", "UP", "SIM", "C4"]

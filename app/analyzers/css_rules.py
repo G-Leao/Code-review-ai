@@ -16,7 +16,7 @@ def analyze(code: str):
         found.append(finding("css", line, title, category, severity, certainty,
                              why, risk, fix))
 
-    clean = re.sub(r"""/\*.*?\*/|"(\\.|[^"\\])*"|'(\\.|[^'\\])*'""", "", code, flags=re.S)
+    clean = re.sub(r"""/\*.*?\*/|"(\\.|[^"\\])*"|'(\\.|[^'\\])*'""", "", code, flags=re.DOTALL)
     if clean.count("{") != clean.count("}"):
         add(None, "Chaves desbalanceadas", "estrutura", "alta", "confirmado",
             "Há chave aberta ou fechada sobrando.", "Regras podem ser ignoradas.",

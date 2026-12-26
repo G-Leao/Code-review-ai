@@ -353,10 +353,8 @@ def review_pull_request(reference, client: GitHubClient | None = None,
     ref = parse_pull_request_ref(reference)
     client = client or GitHubClient.from_env()
     diff = client.fetch_diff(ref)
-    if diff.strip():
-        report = (analyzer or analyze_diff)(diff)
-    else:
-        report = build_report([], [])
+    report = ((analyzer or analyze_diff)(diff) if diff.strip()
+              else build_report([], []))
     inline = build_inline_comments(report["findings"], max_comments)
     event = VERDICT_TO_EVENT[report["verdict"]]
     body = build_review_body(report, inline)

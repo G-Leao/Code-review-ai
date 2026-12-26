@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import history
+from app import config, history
 from app.diff_review import rule_catalog
 from app.github_pr import GitHubError
 from app.schemas.review import (
@@ -25,6 +25,23 @@ from app.services.review import review_code
 
 router = APIRouter()
 
+DEMO_PUBLISH_DETAIL = (
+    "Publicar review em PR fica desligado na demo pública. "
+    "Rode o projeto localmente (ou pela CLI) para publicar.")
+DEMO_SETTINGS_DETAIL = (
+    "A configuração por projeto é só leitura na demo pública.")
+
+
+def _demo() -> bool:
+    return config.demo_mode()
+
+
+def _settings(project: str) -> dict:
+    """Configuração do projeto; na demo, sempre o padrão."""
+    if _demo():
+        return {"project": project, **history.DEFAULT_SETTINGS}
+    return history.get_settings(project)
+
 
 @router.get("/health")
 def health_check() -> dict[str, str]:
@@ -39,13 +56,13 @@ def create_review(request: ReviewRequest) -> Report:
 @router.post("/reviews/diff")
 def create_diff_review(request: DiffReviewRequest) -> DiffReport:
     project = request.project.strip() or "padrao"
-    settings = history.get_settings(project)
+    settings = _settings(project)
     try:
         result = review_diff(request.diff, use_ai=request.use_ai,
                              project=project, settings=settings)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    if request.save_history:
+    if request.save_history and not _demo():
         title = request.title.strip() or _diff_title(result)
         result["history_id"] = history.save_review(
             "diff", title, project, result)
@@ -69,13 +86,16 @@ def create_github_pr_review(request: GitHubPrReviewRequest) -> GitHubPrReport:
 def publish_github_pr_review(
         request: GitHubPrPublishRequest) -> GitHubPrReport:
     """Publica a review e os comentários inline no PR (exige publish=true
-    e GITHUB_TOKEN no ambiente do servidor)."""
+    e GITHUB_TOKEN no ambiente do servidor). Na demo pública fica
+    desligado: visitante não publica nada em nome do servidor."""
+    if _demo():
+        raise HTTPException(status_code=403, detail=DEMO_PUBLISH_DETAIL)
     return _github_pr(request, publish=True)
 
 
 def _github_pr(request: GitHubPrReviewRequest, publish: bool) -> GitHubPrReport:
     project = request.project.strip() or "padrao"
-    settings = history.get_settings(project)
+    settings = _settings(project)
     try:
         result = review_github_pr(request.reference(), publish=publish,
                                   use_ai=request.use_ai,
@@ -86,7 +106,7 @@ def _github_pr(request: GitHubPrReviewRequest, publish: bool) -> GitHubPrReport:
                             detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    if request.save_history:
+    if request.save_history and not _demo():
         pull = result["pull_request"]
         title = f"{pull['owner']}/{pull['repo']}#{pull['number']}"
         result["history_id"] = history.save_review(
@@ -104,12 +124,17 @@ def list_rules() -> list[RuleInfo]:
 
 @router.get("/projects/{project}/settings")
 def get_project_settings(project: str) -> ProjectSettings:
+    if _demo():
+        # Sem banco compartilhado na demo: todo mundo vê o padrão.
+        return ProjectSettings(project=project.strip() or "padrao")
     return ProjectSettings(**history.get_settings(project))
 
 
 @router.put("/projects/{project}/settings")
 def update_project_settings(project: str,
                             request: ProjectSettingsUpdate) -> ProjectSettings:
+    if _demo():
+        raise HTTPException(status_code=403, detail=DEMO_SETTINGS_DETAIL)
     saved = history.save_settings(project, {
         "min_severity": request.min_severity.value,
         "disabled_categories": request.disabled_categories,
@@ -123,6 +148,9 @@ def list_history(
         q: str = "", project: str = "", verdict: str = "",
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0) -> HistoryPage:
+    if _demo():
+        # Histórico é local e pessoal; na demo ele não é compartilhado.
+        return HistoryPage(total=0, items=[])
     return HistoryPage(**history.list_reviews(
         query=q, project=project, verdict=verdict,
         limit=limit, offset=offset))
@@ -130,7 +158,7 @@ def list_history(
 
 @router.get("/history/{review_id}")
 def get_history(review_id: int) -> HistoryDetail:
-    item = history.get_review(review_id)
+    item = None if _demo() else history.get_review(review_id)
     if item is None:
         raise HTTPException(status_code=404,
                             detail="Revisão não encontrada no histórico.")
@@ -139,7 +167,7 @@ def get_history(review_id: int) -> HistoryDetail:
 
 @router.delete("/history/{review_id}")
 def delete_history(review_id: int) -> dict[str, bool]:
-    if not history.delete_review(review_id):
+    if _demo() or not history.delete_review(review_id):
         raise HTTPException(status_code=404,
                             detail="Revisão não encontrada no histórico.")
     return {"deleted": True}

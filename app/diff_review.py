@@ -129,7 +129,7 @@ def parse_unified_diff(text: str) -> list[FileDiff]:
         elif raw.startswith("rename to "):
             current.new_path = raw.removeprefix("rename to ").strip()
             current.status = "renamed"
-        elif raw.startswith("Binary files") or raw.startswith("GIT binary patch"):
+        elif raw.startswith(("Binary files", "GIT binary patch")):
             current.binary = True
         elif match := HUNK_RE.match(raw):
             new_line = int(match.group(1))
@@ -187,8 +187,12 @@ LINE_RULES = [
      "O comando passa pelo shell, que interpreta caracteres especiais.",
      "Entrada externa pode injetar comandos extras.",
      "Passe os argumentos como lista, sem shell."),
+    # SQL com valor dinâmico: f-string/template ({...}) ou texto
+    # fechado seguido de +, % ou .format(. Query parametrizada
+    # ("... WHERE id = %s", (id,)) não dispara: depois da aspa vem
+    # vírgula, não operador.
     (re.compile(r"(?i)\b(select|insert|update|delete)\b[^'\"]*"
-                r"(\{[^}]+\}|%s\s*%|\+|\.format\()"),
+                r"(\{[^}]+\}|['\"]\s*(\+|%|\.format\())"),
      "SQL montado com concatenação", "seguranca", "alta", "possivel",
      "A consulta mistura texto fixo com valores dinâmicos.",
      "Abre espaço para SQL injection.",
@@ -446,13 +450,13 @@ def to_markdown(report: dict) -> str:
     lines = [
         "# Revisão de código",
         "",
-        f"**Veredito:** {VERDICT_LABEL[report['verdict']]} · "
-        f"**Nota:** {report['score']}/100 · "
-        f"**Bloqueios:** {report['blockers']}",
+        (f"**Veredito:** {VERDICT_LABEL[report['verdict']]} · "
+         f"**Nota:** {report['score']}/100 · "
+         f"**Bloqueios:** {report['blockers']}"),
         "",
-        f"Achados: {counts['critica']} críticos, {counts['alta']} altos, "
-        f"{counts['media']} médios, {counts['baixa']} baixos "
-        f"em {len(report['files'])} arquivo(s).",
+        (f"Achados: {counts['critica']} críticos, {counts['alta']} altos, "
+         f"{counts['media']} médios, {counts['baixa']} baixos "
+         f"em {len(report['files'])} arquivo(s)."),
     ]
     if report.get("suppressed_findings"):
         lines += ["", (f"_{report['suppressed_findings']} achado(s) "
@@ -470,8 +474,8 @@ def to_markdown(report: dict) -> str:
             "",
             f"## [{SEVERITY_LABEL[finding['severity']]}] {finding['title']}",
             "",
-            f"`{location}` · {finding['category']} · {finding['certainty']}"
-            f" · fonte: {finding['source']}",
+            (f"`{location}` · {finding['category']} · "
+             f"{finding['certainty']} · fonte: {finding['source']}"),
             "",
             finding["explanation"],
             "",

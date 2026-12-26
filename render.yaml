@@ -1,0 +1,26 @@
+# Blueprint da demo pública no plano gratuito do Render.
+# Passo a passo em docs/DEPLOY.md.
+services:
+  - type: web
+    name: code-review-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      # Modo demo: sem publicar em PR, sem histórico compartilhado,
+      # configuração por projeto só leitura e rate limit por IP.
+      - key: CODE_REVIEW_DEMO_MODE
+        value: "true"
+      - key: CODE_REVIEW_RATE_LIMIT_PER_MINUTE
+        value: "20"
+      - key: CODE_REVIEW_MAX_PAYLOAD_BYTES
+        value: "1000000"
+      # Sem GEMINI_API_KEY a demo roda só com as regras locais.
+      # Para ligar a IA, preencha no painel do Render (Environment),
+      # nunca neste arquivo.
+      - key: GEMINI_API_KEY
+        sync: false

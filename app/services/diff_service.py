@@ -29,7 +29,7 @@ def review_diff(diff_text: str, use_ai: bool = True,
             raw = [finding.model_dump() for finding in result.findings]
             findings += diff_review.sanitize_ai_findings(raw, files)
             summary, status = result.improved_code, "concluida"
-        except Exception as error:  # qualquer falha externa mantém o relatório
+        except Exception as error:  # noqa: BLE001 - falha externa mantém o relatório
             code = getattr(error, "code", None) or getattr(error, "status_code", None)
             logger.warning("Falha na IA: %s %s %s", type(error).__name__, code, error)
             status = "limite" if code == 429 else "falhou"
