@@ -255,7 +255,9 @@ def analyze_files(files: list[FileDiff]) -> list[DiffFinding]:
     findings: list[DiffFinding] = []
     for file in files:
         name = file.path.rsplit("/", 1)[-1]
-        if name == ".env" or name.startswith(".env."):
+        if name == ".env" or (name.startswith(".env.")
+                             and not name.endswith(
+                                 (".example", ".sample", ".template"))):
             if file.status != "deleted":
                 findings.append(_finding(
                     file, file.added[0] if file.added else None,
@@ -265,6 +267,9 @@ def analyze_files(files: list[FileDiff]) -> list[DiffFinding]:
                     "Todos os segredos dele ficam expostos no histórico.",
                     "Remova do Git, revogue os segredos e versione só o .env.example."))
             continue
+        if name.startswith(".env.") and name.endswith(
+                (".example", ".sample", ".template")):
+            continue  # modelo sem segredo: não é achado nem vai p/ regras
         if file.binary and file.status != "deleted":
             findings.append(_finding(
                 file, None, "Arquivo binário alterado", "manutencao", "baixa",

@@ -80,8 +80,8 @@ sem teste correspondente. Query parametrizada
 ## A tela
 
 A interface (`app/static/index.html`, servida em `/`) abre com o
-título "Manda o diff." e quatro modos: **Código**, **Diff**, **Pull
-request** e **Histórico**. No topo ficam o projeto e a severidade
+título "Manda o código." e seis modos: **Código**, **Diff**, **Pull
+request**, **Projeto (.zip)**, **Repositório** e **Histórico**. No topo ficam o projeto e a severidade
 mínima, com o painel de regras do projeto; o relatório aparece
 embaixo, com veredito, nota, contagem por severidade, arquivos
 alterados, filtro e busca nos achados, e botões para copiar ou
@@ -220,9 +220,11 @@ Code-review-ai/
 │   │   └── review.py      # fluxo de revisão, pontuação e sanitização da IA
 │   ├── static/
 │   │   └── index.html     # interface web
-│   ├── cli.py             # CLI: review (diff local) e pr (GitHub, dry-run/--publish)
+│   ├── cli.py             # CLI: review, pr, zip e repo
 │   ├── diff_review.py     # motor de revisão de diff (Fase 1)
 │   ├── github_pr.py       # integração GitHub/PR (Fase 2, só biblioteca padrão)
+│   ├── github_repo.py     # baixar repositório público como zip (Fase 5)
+│   ├── repo_review.py     # revisão de repositório inteiro, zip seguro (Fase 5)
 │   ├── history.py         # histórico local e config. por projeto (SQLite)
 │   ├── limits.py          # rate limit por IP e limite de payload (demo)
 │   ├── config.py          # limites, penalidades, modelo de IA e modo demo
@@ -439,16 +441,51 @@ da URL. Os comentários inline são deduplicados, priorizados por
 severidade e limitados por `max_comments` (padrão 30); o excedente e os
 achados sem linha específica aparecem no comentário-resumo.
 
+### Revisar um projeto inteiro (.zip ou URL do GitHub)
+
+```bash
+python -m app.cli zip projeto.zip
+python -m app.cli repo https://github.com/owner/repo
+python -m app.cli repo owner/repo --ref main
+```
+
+Também pela tela (modos **Projeto (.zip)** e **Repositório**) e pela API:
+
+```http
+POST /reviews/zip          multipart: file=@projeto.zip, use_ai, project, save_history
+POST /reviews/github-repo  { "url": "https://github.com/owner/repo", "ref": "main" }
+```
+
+O zip é lido **em memória**: nada é extraído para o disco e nada do
+projeto é executado. Limites de segurança: até 10 MB comprimido,
+50 MB descompactado, 2.000 entradas, 500 arquivos analisados e
+1 MB por arquivo; caminho escapando da raiz (zip slip), symlink,
+arquivo criptografado e taxa de compressão suspeita (zip bomb) são
+recusados ou ignorados e contados no resumo. `node_modules`, `.git`,
+`.venv`, `dist` e outros gerados, além de binários, ficam fora da
+análise. Pela URL, só referência do GitHub é aceita e o download sai
+da API oficial (zipball), com o mesmo teto de tamanho — não é um
+buscador de URL qualquer.
+
+O relatório traz o **resumo do projeto** (arquivos e linhas
+analisados, linguagens, arquivos de teste, manifestos, README,
+licença e CI) e os achados **agrupados por arquivo**, com severidade
+e linha exata, usando as mesmas regras da revisão de diff. `.env`
+versionado é achado crítico; `.env.example` é modelo e não é achado.
+Com a IA configurada, ela recebe contexto redigido e limitado
+(`.env` nunca entra) e devolve também um resumo executivo do projeto;
+sem IA, o relatório local sai completo do mesmo jeito.
+
 ### Interface, histórico e configuração por projeto
 
-A tela inicial tem quatro modos — Código, Diff, Pull request e
-Histórico. No modo Diff dá para colar o diff ou abrir um arquivo
+A tela inicial tem seis modos — Código, Diff, Pull request,
+Projeto (.zip), Repositório e Histórico. No modo Diff dá para colar o diff ou abrir um arquivo
 `.diff`; no modo Pull request, colar a URL e revisar em modo de
 leitura (nada é publicado). O relatório é navegável: veredito, nota,
 contagem por severidade, arquivos alterados, filtro e busca nos
 achados, e botões para copiar ou baixar o Markdown.
 
-As revisões de diff e de PR entram num histórico local em SQLite
+As revisões de diff, de PR e de repositório inteiro entram num histórico local em SQLite
 (`data/code-review-history.sqlite3`, caminho configurável por
 `CODE_REVIEW_HISTORY_DB`), com busca por texto, projeto e veredito.
 O diff bruto não é gravado e os trechos salvos já nascem redigidos;
@@ -495,7 +532,7 @@ jobs:
 pytest
 ```
 
-A suíte tem 53 testes (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py`, `tests/test_history_api.py` e `tests/test_demo_limits.py`) e cobre, além da revisão de código colado: parser e regras de diff (incluindo SQL concatenado vs. parametrizado), parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto, os marcadores da tela e os limites da demo (rate limit 429 com `Retry-After`, payload 413, publicação e histórico desligados no modo demo). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
+A suíte tem 66 testes (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py`, `tests/test_history_api.py`, `tests/test_demo_limits.py` e `tests/test_repo_review.py`) e cobre, além da revisão de código colado: parser e regras de diff (incluindo SQL concatenado vs. parametrizado), parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto, os marcadores da tela, os limites da demo (rate limit 429 com `Retry-After`, payload 413, publicação e histórico desligados no modo demo) e a revisão de repositório inteiro (zip slip, symlink, zip bomb, limites, resumo do projeto, parse de URL de repositório e download mockado). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
 
 Lint com Ruff (dependência de desenvolvimento), com o conjunto de
 regras explícito no `pyproject.toml`:
@@ -523,7 +560,7 @@ pela interface do GitHub.
 - [ ] Melhorar a precisão das análises contextuais
 - [ ] Comparação entre código original e melhorado na interface
 - [x] Histórico de revisões
-- [ ] Suporte a projetos com múltiplos arquivos e estruturas maiores
+- [x] Suporte a projetos com múltiplos arquivos (zip e URL do GitHub)
 - [x] Relatórios de qualidade exportáveis (Markdown pela tela)
 - [x] Limitação de requisições e modo demo para uso público
 - [ ] Autenticação (histórico com dono)

@@ -20,6 +20,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from app import config
+from app.repo_review import MAX_ZIP_BYTES
 
 WINDOW_SECONDS = 60.0
 WRITE_METHODS = {"POST", "PUT", "DELETE"}
@@ -70,8 +71,12 @@ class UsageLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         if request.method in WRITE_METHODS:
             declared = request.headers.get("content-length", "")
-            if declared.isdigit() and \
-                    int(declared) > config.max_payload_bytes():
+            # Upload de zip tem teto próprio (o do motor de revisão,
+            # mais a folga do multipart); o resto segue no payload.
+            ceiling = (MAX_ZIP_BYTES + 1_000_000
+                       if request.url.path == "/reviews/zip"
+                       else config.max_payload_bytes())
+            if declared.isdigit() and int(declared) > ceiling:
                 return JSONResponse(
                     status_code=413,
                     content={"detail": "Requisição grande demais para "

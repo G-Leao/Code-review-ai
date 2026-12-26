@@ -1,26 +1,33 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 
 from app import config, history
 from app.diff_review import rule_catalog
 from app.github_pr import GitHubError
+from app.repo_review import MAX_ZIP_BYTES, ZipReviewError
 from app.schemas.review import (
     DiffReport,
     DiffReviewRequest,
     GitHubPrPublishRequest,
     GitHubPrReport,
     GitHubPrReviewRequest,
+    GitHubRepositoryReviewRequest,
     HistoryDetail,
     HistoryPage,
     ProjectSettings,
     ProjectSettingsUpdate,
     Report,
+    RepositoryReport,
     ReviewRequest,
     RuleInfo,
 )
 from app.services.diff_service import review_diff
 from app.services.github_pr_service import review_github_pr
+from app.services.repo_service import (
+    review_github_repository,
+    review_repository_zip,
+)
 from app.services.review import review_code
 
 router = APIRouter()
@@ -114,6 +121,61 @@ def _github_pr(request: GitHubPrReviewRequest, publish: bool) -> GitHubPrReport:
             reference=pull["url"])
         result["report"]["history_id"] = result["history_id"]
     return GitHubPrReport(**result)
+
+
+@router.post("/reviews/zip")
+async def create_zip_review(
+        file: Annotated[UploadFile, File()],
+        use_ai: Annotated[bool, Form()] = True,
+        project: Annotated[str, Form()] = "padrao",
+        save_history: Annotated[bool, Form()] = True,
+) -> RepositoryReport:
+    """Revisa um projeto inteiro enviado como .zip.
+
+    O zip é lido em memória com limites contra zip slip/bomb;
+    dependências e binários ficam fora. Nada é executado nem gravado.
+    """
+    project = project.strip() or "padrao"
+    data = await file.read(MAX_ZIP_BYTES + 1)
+    try:
+        result = review_repository_zip(
+            data, use_ai=use_ai, project=project,
+            settings=_settings(project),
+            reference=file.filename or "projeto.zip")
+    except ZipReviewError as error:
+        raise HTTPException(status_code=error.status_code,
+                            detail=str(error)) from error
+    if save_history and not _demo():
+        result["history_id"] = history.save_review(
+            "repository", file.filename or "projeto.zip", project,
+            result)
+    return RepositoryReport(**result)
+
+
+@router.post("/reviews/github-repo")
+def create_github_repository_review(
+        request: GitHubRepositoryReviewRequest) -> RepositoryReport:
+    """Revisa um repositório público do GitHub pela URL (só leitura)."""
+    project = request.project.strip() or "padrao"
+    try:
+        result = review_github_repository(
+            request.reference(), ref=request.ref,
+            use_ai=request.use_ai, project=project,
+            settings=_settings(project))
+    except GitHubError as error:
+        raise HTTPException(status_code=error.status_code,
+                            detail=str(error)) from error
+    except ZipReviewError as error:
+        raise HTTPException(status_code=error.status_code,
+                            detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if request.save_history and not _demo():
+        repo = result["repository"]
+        result["history_id"] = history.save_review(
+            "github_repository", f"{repo['owner']}/{repo['repo']}",
+            project, result, reference=repo["url"])
+    return RepositoryReport(**result)
 
 
 @router.get("/rules")
