@@ -6,220 +6,435 @@
 <title>Code Review AI</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
 <style>
-/* SEU ESTILO: mude estas cores e fontes */
 :root {
-  --fundo: #2b2fd9;
-  --texto-fundo: #ffffff;
-  --papel: #ffffff;
-  --tinta: #17183b;
-  --marca: #d8ff3e;
-  --critica: #ff4f8b;
-  --alta: #ff8a3d;
-  --media: #ffd23f;
-  --baixa: #7fd8ff;
+  --fundo: #2b2fd9; --texto-fundo: #ffffff; --papel: #ffffff;
+  --tinta: #17183b; --marca: #d8ff3e; --critica: #ff4f8b;
+  --alta: #ff8a3d; --media: #ffd23f; --baixa: #7fd8ff;
   --fonte: "Bricolage Grotesque", system-ui, sans-serif;
   --mono: "JetBrains Mono", Consolas, monospace;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--fundo); color: var(--texto-fundo); font-family: var(--fonte); }
-main { max-width: 1200px; margin: auto; padding: 32px 20px; display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); align-items: start; }
-h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(2.4rem, 7vw, 5rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+main { max-width: 1180px; margin: auto; padding: 28px 18px 48px; display: grid; gap: 22px; }
+h1 { margin: 0; font-size: clamp(2.4rem, 7vw, 4.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+h2 { margin: 0 0 12px; }
+p.lead { margin: 0; max-width: 70ch; font-size: 1.05rem; }
 .painel { background: var(--papel); color: var(--tinta); border-radius: 18px; padding: 18px; box-shadow: 10px 10px 0 var(--tinta); min-width: 0; }
-textarea { width: 100%; height: 420px; resize: vertical; border: 0; padding: 8px; font: 14px/1.6 var(--mono); color: var(--tinta); background: transparent; white-space: pre; tab-size: 4; }
-nav { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; }
-[aria-pressed] { transition: background .2s, transform .2s; }
-[aria-pressed="true"] { background: var(--marca); transform: translateY(-3px); }
-nav b { font-family: var(--mono); margin-right: 6px; }
-#arquivos { display: flex; gap: 8px; margin-bottom: 10px; }
+nav.modos, .acoes, .filtros, .projeto { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+button, label.botao { font: 600 1rem var(--fonte); border: 2px solid var(--tinta); border-radius: 99px; padding: 9px 18px; cursor: pointer; background: var(--papel); color: var(--tinta); }
+button[aria-pressed="true"] { background: var(--marca); transform: translateY(-2px); }
+button.primario { background: var(--marca); }
+button:disabled { opacity: .55; cursor: wait; }
+:focus-visible { outline: 3px solid var(--critica); outline-offset: 2px; }
 [hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-main > section.painel { grid-column: 1 / -1; }
-dialog { width: min(900px, 94vw); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; border: 0; }
-dialog::backdrop { background: rgb(10 10 40 / .7); }
-body:has(dialog[open]) { overflow: hidden; }
-#fechar { position: sticky; top: 0; float: right; z-index: 1; }
-.abas { display: flex; gap: 8px; flex-wrap: wrap; position: sticky; top: 0; background: var(--papel); padding: 4px 0 10px; }
-textarea::selection { background: var(--marca); }
-.acoes { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
-button, label { font: 600 1rem var(--fonte); border: 2px solid var(--tinta); border-radius: 99px; padding: 10px 20px; cursor: pointer; background: var(--papel); color: var(--tinta); }
-#revisar { background: var(--marca); }
-button:disabled { opacity: .5; cursor: wait; }
-:focus-visible, label:focus-within { outline: 3px solid var(--critica); outline-offset: 2px; }
-input[type=file] { position: absolute; opacity: 0; width: 1px; }
-#nota { font-size: 7rem; font-weight: 800; line-height: 1; margin: 0; }
-.achado { display: block; width: 100%; text-align: left; border-radius: 12px; margin-top: 14px; font-weight: 400; }
-.achado strong { display: inline-block; padding: 0 6px; font-size: 1.1rem; }
-.critica strong { background: var(--critica); } .alta strong { background: var(--alta); }
-.media strong { background: var(--media); } .baixa strong { background: var(--baixa); }
-.achado span { display: block; margin-top: 6px; }
+textarea, input[type="text"], input[type="url"], input[type="search"], select {
+  width: 100%; border: 2px solid var(--tinta); border-radius: 12px; padding: 10px 12px;
+  font: 14px/1.55 var(--mono); color: var(--tinta); background: #fff;
+}
+textarea { min-height: 300px; resize: vertical; white-space: pre; tab-size: 4; }
+label.campo { display: grid; gap: 6px; font-weight: 600; flex: 1 1 200px; }
+label.check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; }
+input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--fundo); }
+input[type="file"] { position: absolute; opacity: 0; width: 1px; }
+.grade { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: start; }
+.resumo { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; }
+#nota { font-size: 5.2rem; font-weight: 800; line-height: .95; margin: 0; }
+.veredito { font-size: 1.35rem; font-weight: 800; padding: 6px 14px; border: 2px solid var(--tinta); border-radius: 99px; }
+.veredito.request_changes { background: var(--critica); color: #fff; }
+.veredito.comment { background: var(--media); }
+.veredito.approve { background: var(--marca); }
+.contagem { font-family: var(--mono); font-size: .92rem; }
+.arquivos { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.arquivo { font-family: var(--mono); font-size: .82rem; border: 2px solid var(--tinta); border-radius: 99px; padding: 4px 12px; }
+details.achado { border: 2px solid var(--tinta); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+details.achado summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; }
+details.achado summary .sev { display: inline-block; padding: 0 8px; margin-right: 8px; border-radius: 6px; }
+.critica .sev { background: var(--critica); color: #fff; } .alta .sev { background: var(--alta); }
+.media .sev { background: var(--media); } .baixa .sev { background: var(--baixa); }
+.meta { font-family: var(--mono); font-size: .85rem; opacity: .85; }
 pre { overflow: auto; background: var(--tinta); color: var(--papel); padding: 12px; border-radius: 10px; font: 13px/1.5 var(--mono); }
+.historico-item { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border: 2px solid var(--tinta); border-radius: 14px; padding: 12px 16px; margin-top: 12px; }
+.historico-item .info { flex: 1 1 260px; min-width: 0; }
+.historico-item strong { display: block; overflow-wrap: anywhere; }
+.regras { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.regras label { display: flex; gap: 8px; align-items: start; font-weight: 500; }
+.aviso { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>Manda o código.</h1>
-  <nav id="linguagens" aria-label="Linguagem"></nav>
-  <section class="painel">
-    <div id="arquivos"></div>
-    <div id="editores"></div>
+  <h1>Manda o diff.</h1>
+  <p class="lead">Reviso código colado, diff unificado ou pull request do GitHub, com veredito de revisor, relatório navegável e histórico local das revisões.</p>
+
+  <nav class="modos" aria-label="Modo de revisão">
+    <button data-modo="codigo" aria-pressed="false">Código</button>
+    <button data-modo="diff" aria-pressed="true">Diff</button>
+    <button data-modo="pr" aria-pressed="false">Pull request</button>
+    <button data-modo="historico" aria-pressed="false">Histórico</button>
+  </nav>
+
+  <section class="painel" aria-label="Projeto e configuração">
+    <div class="projeto">
+      <label class="campo">Projeto
+        <input type="text" id="projeto" value="padrao" maxlength="80">
+      </label>
+      <label class="campo">Severidade mínima
+        <select id="severidade-minima">
+          <option value="baixa">Baixa (tudo)</option>
+          <option value="media">Média</option>
+          <option value="alta">Alta</option>
+          <option value="critica">Crítica</option>
+        </select>
+      </label>
+      <button id="abrir-regras" aria-expanded="false">Configurar regras</button>
+      <button id="salvar-config" class="primario">Salvar configuração</button>
+    </div>
+    <div id="painel-regras" hidden>
+      <h2>Regras do projeto</h2>
+      <p>Desmarque categorias ou regras para suprimir esses achados nas revisões deste projeto. O relatório sempre conta quantos foram suprimidos.</p>
+      <h3>Categorias</h3>
+      <div class="regras" id="categorias"></div>
+      <h3>Regras</h3>
+      <div class="regras" id="regras"></div>
+    </div>
+    <p class="aviso" id="config-status" aria-live="polite"></p>
+  </section>
+
+  <section class="painel" id="painel-codigo" hidden>
+    <h2>Código colado</h2>
+    <label class="campo">Linguagem
+      <select id="linguagem">
+        <option value="python">Python</option>
+        <option value="html">HTML</option>
+        <option value="css">CSS</option>
+        <option value="javascript">JavaScript</option>
+      </select>
+    </label>
+    <label class="campo">Código
+      <textarea id="codigo" spellcheck="false" placeholder="Cole o código aqui"></textarea>
+    </label>
     <div class="acoes">
-      <button id="revisar">Revisar código</button>
-      <button id="ver" hidden>Ver relatório</button>
-      <label>Abrir arquivos<input type="file" id="arquivo" accept=".py,.html,.css,.js" multiple></label>
+      <button class="primario" id="revisar-codigo">Revisar código</button>
     </div>
   </section>
-  <dialog id="janela" class="painel" aria-label="Relatório">
-    <button id="fechar">Fechar</button>
-    <div id="relatorio" aria-live="polite"></div>
-  </dialog>
+
+  <section class="painel" id="painel-diff">
+    <h2>Diff unificado</h2>
+    <label class="campo">Título no histórico (opcional)
+      <input type="text" id="diff-titulo" maxlength="160" placeholder="Ex.: feat de login">
+    </label>
+    <label class="campo">Diff
+      <textarea id="diff" spellcheck="false" placeholder="Cole a saída de git diff aqui"></textarea>
+    </label>
+    <div class="acoes">
+      <button class="primario" id="revisar-diff">Revisar diff</button>
+      <label class="botao">Abrir arquivo .diff<input type="file" id="diff-arquivo" accept=".diff,.patch,.txt"></label>
+      <label class="check"><input type="checkbox" id="diff-ia" checked> Usar IA quando configurada</label>
+      <label class="check"><input type="checkbox" id="diff-salvar" checked> Salvar no histórico</label>
+    </div>
+  </section>
+
+  <section class="painel" id="painel-pr" hidden>
+    <h2>Pull request do GitHub</h2>
+    <p>Revisão em modo de leitura: mostro o veredito e os comentários que seriam postados, sem publicar nada no PR.</p>
+    <label class="campo">URL do pull request
+      <input type="url" id="pr-url" placeholder="https://github.com/owner/repo/pull/123">
+    </label>
+    <div class="acoes">
+      <button class="primario" id="revisar-pr">Revisar pull request</button>
+      <label class="check"><input type="checkbox" id="pr-ia" checked> Usar IA quando configurada</label>
+      <label class="check"><input type="checkbox" id="pr-salvar" checked> Salvar no histórico</label>
+    </div>
+  </section>
+
+  <section class="painel" id="painel-historico" hidden>
+    <h2>Histórico de revisões</h2>
+    <div class="projeto">
+      <label class="campo">Buscar
+        <input type="search" id="historico-busca" placeholder="Título, projeto, arquivo, regra...">
+      </label>
+      <label class="campo">Veredito
+        <select id="historico-veredito">
+          <option value="">Todos</option>
+          <option value="approve">Aprovado</option>
+          <option value="comment">Aprovado com comentários</option>
+          <option value="request_changes">Mudanças solicitadas</option>
+        </select>
+      </label>
+      <button id="historico-atualizar">Atualizar</button>
+    </div>
+    <p class="aviso" id="historico-status" aria-live="polite"></p>
+    <div id="historico-lista"></div>
+  </section>
+
+  <section class="painel" id="painel-relatorio" hidden aria-live="polite">
+    <h2>Relatório</h2>
+    <div id="relatorio"></div>
+  </section>
 </main>
 <script>
-const botao = document.querySelector("#revisar");
-const relatorio = document.querySelector("#relatorio");
-const LINGUAGENS = { python: ["Py", "Python"], html: ["<>", "HTML"], css: ["{}", "CSS"],
-  javascript: ["JS", "JavaScript"], frontend: ["+", "Front-end completo"] };
-const ARQUIVOS = { python: "main.py", html: "index.html", css: "style.css", javascript: "script.js" };
-const EXTENSOES = { py: "python", html: "html", css: "css", js: "javascript" };
-const FRONT = ["html", "css", "javascript"];
-const editores = {};
-let linguagem = "python", arquivo = "python";
+const $ = (seletor) => document.querySelector(seletor);
+const VEREDITO = { approve: "Aprovado", comment: "Aprovado com comentários",
+  request_changes: "Mudanças solicitadas" };
+const SEVERIDADE = { critica: "Crítica", alta: "Alta", media: "Média", baixa: "Baixa" };
+let relatorioAtual = null;
+let filtroSeveridade = "";
 
-function selecionar(nova, novoArquivo) {
-  linguagem = nova;
-  arquivo = novoArquivo || (nova === "frontend" ? "html" : nova);
-  for (const b of document.querySelectorAll("[data-ling]")) b.setAttribute("aria-pressed", b.dataset.ling === linguagem);
-  for (const b of document.querySelectorAll("[data-arq]")) {
-    b.hidden = linguagem === "frontend" ? !FRONT.includes(b.dataset.arq) : b.dataset.arq !== linguagem;
-    b.setAttribute("aria-pressed", b.dataset.arq === arquivo);
-  }
-  for (const [nome, el] of Object.entries(editores)) el.hidden = nome !== arquivo;
-}
-
-// textContent evita que o conteúdo do relatório vire HTML
 function criar(tag, texto, pai, classe) {
   const el = document.createElement(tag);
-  el.textContent = texto;
+  if (texto !== undefined && texto !== null) el.textContent = texto;
   if (classe) el.className = classe;
-  pai.append(el);
+  if (pai) pai.append(el);
   return el;
 }
 
-function marcarLinha(nome, numero) {
-  selecionar(linguagem, nome);
-  const editor = editores[nome];
-  const linhas = editor.value.split("\n");
-  if (numero > linhas.length) return;
-  const inicio = linhas.slice(0, numero - 1).reduce((soma, l) => soma + l.length + 1, 0);
-  editor.focus();
-  editor.setSelectionRange(inicio, inicio + linhas[numero - 1].length);
-  editor.scrollTop = (numero - 3) * parseFloat(getComputedStyle(editor).lineHeight);
+function projetoAtual() {
+  return $("#projeto").value.trim() || "padrao";
 }
 
-function mostrar(dados) {
-  relatorio.replaceChildren();
-  criar("p", dados.score ?? "--", relatorio).id = "nota";
-  const ia = { concluida: "IA concluída. A nota considera só a análise estática.",
-    nao_configurada: "IA desligada. Só análise estática.",
-    limite: "Cota da IA esgotada. Tente mais tarde. Mostrando a análise estática.",
-    falhou: "A IA falhou. Mostrando a análise estática." };
-  for (const [nome, nota] of Object.entries(dados.category_scores))
-    criar("p", `${nome}: ${nota ?? "não avaliada"}`, relatorio);
-  const criticos = dados.findings.filter(f => f.severity === "critica").length;
-  criar("p", `Erros críticos: ${criticos}`, relatorio);
-  const grupos = { confirmado: "Erros para corrigir", possivel: "Problemas potenciais", estilo: "Boas práticas" };
-  const abas = criar("div", "", relatorio, "abas");
-  const paineis = {};
-  for (const [origem, nome] of Object.entries({ estatica: "Análise estática", ia: "Análise da IA" })) {
-    const achados = dados.findings.filter(f => f.source === origem);
-    const aba = criar("button", `${nome} (${achados.length})`, abas);
-    const painel = paineis[origem] = criar("div", "", relatorio);
-    painel.hidden = origem !== "estatica";
-    aba.setAttribute("aria-pressed", !painel.hidden);
-    aba.onclick = () => {
-      for (const [chave, el] of Object.entries(paineis)) el.hidden = chave !== origem;
-      for (const outra of abas.children) outra.setAttribute("aria-pressed", outra === aba);
-    };
-    if (origem === "ia") criar("p", ia[dados.ai_status], painel);
-    else if (!achados.length) criar("p", "Nenhum problema encontrado pelas verificações feitas.", painel);
-  for (const [certeza, titulo] of Object.entries(grupos)) {
-    const lista = achados.filter(f => f.certainty === certeza);
-    if (!lista.length) continue;
-    criar("h2", `${titulo} (${lista.length})`, paineis[origem]);
-    for (const f of lista) {
-      const item = criar("button", "", paineis[origem], "achado " + f.severity);
-      criar("strong", f.title, item);
-      const local = [ARQUIVOS[f.file], f.line && "linha " + f.line].filter(Boolean).join(", ");
-      criar("span", `Gravidade ${f.severity}, ${f.category}, ${local || "sem localização"}, origem ${f.source}`, item);
-      if (f.snippet) criar("pre", f.snippet, item);
-      criar("span", f.explanation, item);
-      criar("span", "Consequência: " + f.consequence, item);
-      criar("span", "Como corrigir: " + f.suggestion, item);
-      if (f.example) criar("pre", f.example, item);
-      if (f.line && f.file) item.onclick = () => { janela.close(); marcarLinha(f.file, f.line); };
+for (const botao of document.querySelectorAll("[data-modo]")) {
+  botao.onclick = () => {
+    for (const outro of document.querySelectorAll("[data-modo]"))
+      outro.setAttribute("aria-pressed", outro === botao);
+    for (const modo of ["codigo", "diff", "pr", "historico"])
+      $("#painel-" + modo).hidden = modo !== botao.dataset.modo;
+    if (botao.dataset.modo === "historico") carregarHistorico();
+  };
+}
+
+async function pedir(url, opcoes) {
+  const resposta = await fetch(url, opcoes);
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) throw new Error(dados.detail || "Algo deu errado. Tente de novo.");
+  return dados;
+}
+
+function postar(url, corpo) {
+  return pedir(url, { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corpo) });
+}
+
+async function carregarConfiguracao() {
+  const [config, regras] = await Promise.all([
+    pedir("/projects/" + encodeURIComponent(projetoAtual()) + "/settings"),
+    pedir("/rules"),
+  ]);
+  $("#severidade-minima").value = config.min_severity;
+  const categorias = [...new Set(regras.map((r) => r.category))].sort();
+  const caixaCategorias = $("#categorias");
+  caixaCategorias.replaceChildren();
+  for (const categoria of categorias) {
+    const rotulo = criar("label", null, caixaCategorias);
+    const caixa = criar("input", null, rotulo);
+    caixa.type = "checkbox"; caixa.dataset.categoria = categoria;
+    caixa.checked = !config.disabled_categories.includes(categoria);
+    rotulo.append(categoria);
+  }
+  const caixaRegras = $("#regras");
+  caixaRegras.replaceChildren();
+  for (const regra of regras) {
+    const rotulo = criar("label", null, caixaRegras);
+    const caixa = criar("input", null, rotulo);
+    caixa.type = "checkbox"; caixa.dataset.regra = regra.id;
+    caixa.checked = !config.disabled_rules.includes(regra.id);
+    rotulo.append(regra.title + " (" + SEVERIDADE[regra.severity] + ", " + regra.category + ")");
+  }
+}
+
+$("#abrir-regras").onclick = () => {
+  const painel = $("#painel-regras");
+  painel.hidden = !painel.hidden;
+  $("#abrir-regras").setAttribute("aria-expanded", String(!painel.hidden));
+};
+
+$("#projeto").onchange = () => carregarConfiguracao().catch((erro) => {
+  $("#config-status").textContent = erro.message;
+});
+
+$("#salvar-config").onclick = async () => {
+  const corpo = {
+    min_severity: $("#severidade-minima").value,
+    disabled_categories: [...document.querySelectorAll("[data-categoria]:not(:checked)")]
+      .map((c) => c.dataset.categoria),
+    disabled_rules: [...document.querySelectorAll("[data-regra]:not(:checked)")]
+      .map((c) => c.dataset.regra),
+  };
+  try {
+    await pedir("/projects/" + encodeURIComponent(projetoAtual()) + "/settings",
+      { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpo) });
+    $("#config-status").textContent =
+      "Configuração salva para o projeto " + projetoAtual() + ".";
+  } catch (erro) {
+    $("#config-status").textContent = erro.message;
+  }
+};
+
+function mostrarRelatorio(dados, extras) {
+  relatorioAtual = dados;
+  const painel = $("#painel-relatorio");
+  const caixa = $("#relatorio");
+  painel.hidden = false;
+  caixa.replaceChildren();
+  const resumo = criar("div", null, caixa, "resumo");
+  criar("p", dados.score ?? "--", resumo).id = "nota";
+  if (dados.verdict) criar("span", VEREDITO[dados.verdict], resumo, "veredito " + dados.verdict);
+  const contagens = dados.counts || {};
+  criar("p", "Críticos " + (contagens.critica || 0) + " · Altos " + (contagens.alta || 0)
+    + " · Médios " + (contagens.media || 0) + " · Baixos " + (contagens.baixa || 0)
+    + (dados.suppressed_findings ? " · Suprimidos pela configuração: " + dados.suppressed_findings : "")
+    + (dados.history_id ? " · Histórico #" + dados.history_id : ""), caixa, "contagem");
+  if (extras) criar("p", extras, caixa, "contagem");
+  if (dados.ai_summary) {
+    criar("h3", "Resumo da IA", caixa);
+    criar("p", dados.ai_summary, caixa);
+  }
+  if (dados.files && dados.files.length) {
+    const arquivos = criar("div", null, caixa, "arquivos");
+    for (const arquivo of dados.files)
+      criar("span", arquivo.path + " (+" + arquivo.added_lines + " -" + arquivo.removed_lines + ")",
+        arquivos, "arquivo");
+  }
+  const filtros = criar("div", null, caixa, "filtros");
+  for (const [valor, rotulo] of [["", "Todas"], ...Object.entries(SEVERIDADE)]) {
+    const botao = criar("button", rotulo, filtros);
+    botao.setAttribute("aria-pressed", String(filtroSeveridade === valor));
+    botao.onclick = () => { filtroSeveridade = valor; mostrarRelatorio(dados, extras); };
+  }
+  const busca = criar("input", null, filtros);
+  busca.type = "search"; busca.placeholder = "Filtrar achados...";
+  busca.setAttribute("aria-label", "Filtrar achados");
+  const lista = criar("div", null, caixa);
+  function desenhar() {
+    lista.replaceChildren();
+    const termo = busca.value.trim().toLowerCase();
+    const achados = (dados.findings || []).filter((f) =>
+      (!filtroSeveridade || f.severity === filtroSeveridade)
+      && (!termo || (f.title + " " + f.file + " " + f.category).toLowerCase().includes(termo)));
+    if (!achados.length) criar("p", "Nenhum achado neste filtro.", lista);
+    for (const achado of achados) {
+      const item = criar("details", null, lista, "achado " + achado.severity);
+      const titulo = criar("summary", null, item);
+      criar("span", SEVERIDADE[achado.severity], titulo, "sev");
+      titulo.append(achado.title);
+      const local = [achado.file, achado.line && "linha " + achado.line].filter(Boolean).join(", ");
+      criar("p", [local || "sem localização", achado.category, achado.certainty,
+        "fonte: " + achado.source].join(" · "), item, "meta");
+      if (achado.snippet) criar("pre", achado.snippet, item);
+      criar("p", achado.explanation, item);
+      criar("p", "Consequência: " + achado.consequence, item);
+      criar("p", "Como corrigir: " + achado.suggestion, item);
+      if (achado.example) criar("pre", achado.example, item);
     }
   }
+  busca.oninput = desenhar;
+  desenhar();
+  if (dados.markdown) {
+    const acoes = criar("div", null, caixa, "acoes");
+    const copiar = criar("button", "Copiar relatório em Markdown", acoes);
+    copiar.onclick = async () => {
+      await navigator.clipboard.writeText(dados.markdown);
+      copiar.textContent = "Copiado";
+    };
+    const baixar = criar("button", "Baixar .md", acoes);
+    baixar.onclick = () => {
+      const url = URL.createObjectURL(new Blob([dados.markdown], { type: "text/markdown" }));
+      const link = criar("a", null, document.body);
+      link.href = url; link.download = "revisao.md"; link.click();
+      URL.revokeObjectURL(url); link.remove();
+    };
   }
-  if (dados.improved_code) {
-    criar("h2", "Código melhorado", paineis.ia);
-    criar("pre", dados.improved_code, paineis.ia);
-  }
+  painel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-async function revisar() {
+async function executar(botao, acao) {
   if (botao.disabled) return;
   botao.disabled = true;
-  relatorio.textContent = "Revisando...";
-  ver.hidden = false;
-  janela.showModal();
+  const texto = botao.textContent;
+  botao.textContent = "Revisando...";
   try {
-    const resposta = await fetch("/reviews", { method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(linguagem === "frontend"
-        ? { language: linguagem, files: Object.fromEntries(FRONT.map(n => [n, editores[n].value])) }
-        : { language: linguagem, code: editores[linguagem].value }) });
-    if (resposta.status === 422) relatorio.textContent = "Envie um código com até 20.000 caracteres e que não esteja vazio.";
-    else if (!resposta.ok) throw new Error();
-    else mostrar(await resposta.json());
-  } catch {
-    relatorio.textContent = "Não consegui revisar. Confira se o servidor está rodando e tente de novo.";
+    await acao();
+  } catch (erro) {
+    $("#painel-relatorio").hidden = false;
+    $("#relatorio").textContent = erro.message;
+  } finally {
+    botao.disabled = false;
+    botao.textContent = texto;
   }
-  botao.disabled = false;
 }
 
-botao.onclick = revisar;
-for (const [chave, [icone, nome]] of Object.entries(LINGUAGENS)) {
-  const b = criar("button", "", document.querySelector("#linguagens"));
-  criar("b", icone, b);
-  b.append(nome);
-  b.dataset.ling = chave;
-  b.onclick = () => selecionar(chave);
-}
-for (const [chave, nome] of Object.entries(ARQUIVOS)) {
-  const aba = criar("button", nome, document.querySelector("#arquivos"));
-  aba.dataset.arq = chave;
-  aba.onclick = () => selecionar(linguagem, chave);
-  const editor = criar("textarea", "", document.querySelector("#editores"));
-  editor.spellcheck = false;
-  editor.placeholder = `Cole aqui o conteúdo de ${nome}`;
-  editor.setAttribute("aria-label", nome);
-  editor.onkeydown = e => { if (e.ctrlKey && e.key === "Enter") revisar(); };
-  editores[chave] = editor;
-}
-document.querySelector("#arquivo").onchange = async e => {
-  for (const f of e.target.files) {
-    const nome = EXTENSOES[f.name.split(".").pop().toLowerCase()];
-    if (!nome) continue;
-    editores[nome].value = await f.text();
-    if (linguagem === "frontend" && FRONT.includes(nome)) selecionar(linguagem, nome);
-    else selecionar(nome);
-  }
-  e.target.value = "";
+$("#revisar-codigo").onclick = (evento) => executar(evento.currentTarget, async () => {
+  const dados = await postar("/reviews", {
+    language: $("#linguagem").value, code: $("#codigo").value });
+  mostrarRelatorio(dados, "Revisão de código colado (não entra no histórico de diff/PR).");
+});
+
+$("#revisar-diff").onclick = (evento) => executar(evento.currentTarget, async () => {
+  const dados = await postar("/reviews/diff", {
+    diff: $("#diff").value, use_ai: $("#diff-ia").checked,
+    project: projetoAtual(), title: $("#diff-titulo").value,
+    save_history: $("#diff-salvar").checked });
+  mostrarRelatorio(dados);
+});
+
+$("#diff-arquivo").onchange = async (evento) => {
+  const arquivo = evento.target.files[0];
+  if (arquivo) $("#diff").value = await arquivo.text();
+  evento.target.value = "";
 };
-const janela = document.querySelector("#janela");
-const ver = document.querySelector("#ver");
-ver.onclick = () => janela.showModal();
-document.querySelector("#fechar").onclick = () => janela.close();
-selecionar("python");
+
+$("#revisar-pr").onclick = (evento) => executar(evento.currentTarget, async () => {
+  const dados = await postar("/reviews/github-pr", {
+    url: $("#pr-url").value.trim(), use_ai: $("#pr-ia").checked,
+    project: projetoAtual(), save_history: $("#pr-salvar").checked });
+  mostrarRelatorio(dados.report,
+    "Modo de leitura: " + dados.inline_comments.length
+    + " comentário(s) inline seriam postados, nada foi publicado.");
+});
+
+async function carregarHistorico() {
+  const params = new URLSearchParams({
+    q: $("#historico-busca").value, verdict: $("#historico-veredito").value });
+  try {
+    const dados = await pedir("/history?" + params);
+    $("#historico-status").textContent = dados.total + " revisão(ões) no histórico.";
+    const lista = $("#historico-lista");
+    lista.replaceChildren();
+    if (!dados.items.length) criar("p", "Nenhuma revisão encontrada.", lista);
+    for (const item of dados.items) {
+      const linha = criar("div", null, lista, "historico-item");
+      const info = criar("div", null, linha, "info");
+      criar("strong", "#" + item.id + " · " + item.title, info);
+      criar("span", [new Date(item.created_at).toLocaleString("pt-BR"),
+        "projeto " + item.project, VEREDITO[item.verdict] || item.verdict,
+        "nota " + item.score, item.findings_count + " achado(s)"].join(" · "),
+        info, "meta");
+      const abrir = criar("button", "Abrir", linha);
+      abrir.onclick = async () => {
+        const detalhe = await pedir("/history/" + item.id);
+        mostrarRelatorio(detalhe.report, "Revisão do histórico #" + item.id + ".");
+      };
+      const excluir = criar("button", "Excluir", linha);
+      excluir.onclick = async () => {
+        if (!confirm("Excluir a revisão #" + item.id + " do histórico?")) return;
+        await pedir("/history/" + item.id, { method: "DELETE" });
+        carregarHistorico();
+      };
+    }
+  } catch (erro) {
+    $("#historico-status").textContent = erro.message;
+  }
+}
+
+$("#historico-atualizar").onclick = carregarHistorico;
+$("#historico-busca").oninput = carregarHistorico;
+$("#historico-veredito").onchange = carregarHistorico;
+
+carregarConfiguracao().catch((erro) => {
+  $("#config-status").textContent = erro.message;
+});
 </script>
 </body>
 </html>

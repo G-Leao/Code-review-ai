@@ -362,6 +362,34 @@ da URL. Os comentários inline são deduplicados, priorizados por
 severidade e limitados por `max_comments` (padrão 30); o excedente e os
 achados sem linha específica aparecem no comentário-resumo.
 
+### Interface, histórico e configuração por projeto
+
+A tela inicial tem quatro modos — Código, Diff, Pull request e
+Histórico. No modo Diff dá para colar o diff ou abrir um arquivo
+`.diff`; no modo Pull request, colar a URL e revisar em modo de
+leitura (nada é publicado). O relatório é navegável: veredito, nota,
+contagem por severidade, arquivos alterados, filtro e busca nos
+achados, e botões para copiar ou baixar o Markdown.
+
+As revisões de diff e de PR entram num histórico local em SQLite
+(`data/code-review-history.sqlite3`, caminho configurável por
+`CODE_REVIEW_HISTORY_DB`), com busca por texto, projeto e veredito.
+O diff bruto não é gravado e os trechos salvos já nascem redigidos;
+para não salvar uma revisão, envie `save_history: false`.
+
+Cada projeto tem configuração própria de severidade mínima,
+categorias e regras desligadas. Achado suprimido pela configuração é
+contado no relatório, nunca some em silêncio.
+
+```http
+GET    /rules
+GET    /projects/{projeto}/settings
+PUT    /projects/{projeto}/settings  { "min_severity": "alta", "disabled_categories": [], "disabled_rules": [] }
+GET    /history?q=eval&project=meu-projeto&verdict=request_changes
+GET    /history/{id}
+DELETE /history/{id}
+```
+
 #### Exemplo de CI (criar manualmente em `.github/workflows/code-review.yml`)
 
 ```yaml
@@ -390,7 +418,7 @@ jobs:
 pytest
 ```
 
-A suíte (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py` e `tests/test_github_pr_api.py`) cobre, além da revisão de código colado: parser e regras de diff, parse de URL de PR, comentários inline, dry-run vs publicação e erros da API do GitHub (sempre mockada, sem rede real). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
+A suíte (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py` e `tests/test_history_api.py`) cobre, além da revisão de código colado: parser e regras de diff, parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto e os marcadores da tela. Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
 
 Lint com Ruff (dependência de desenvolvimento):
 
@@ -403,7 +431,7 @@ ruff check .
 - A análise estática depende das regras implementadas para cada linguagem (listadas acima); ela não cobre, por exemplo, outros idiomas além de Python/HTML/CSS/JavaScript.
 - A IA pode produzir sugestões incorretas ou incompletas.
 - A pontuação não representa uma auditoria completa de segurança.
-- Não existe autenticação, histórico de revisões nem limitação de requisições.
+- Não existe autenticação nem limitação de requisições; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas.
 - A aplicação foi projetada para uso local, não para exposição pública sem proteções adicionais.
 - Não há CI configurada nem demo pública neste repositório.
 
@@ -412,9 +440,9 @@ ruff check .
 - [ ] Expandir a cobertura de regras estáticas
 - [ ] Melhorar a precisão das análises contextuais
 - [ ] Comparação entre código original e melhorado na interface
-- [ ] Histórico de revisões
+- [x] Histórico de revisões
 - [ ] Suporte a projetos com múltiplos arquivos e estruturas maiores
-- [ ] Relatórios de qualidade exportáveis
+- [x] Relatórios de qualidade exportáveis (Markdown pela tela)
 - [ ] Autenticação e limitação de requisições para uso público
 
 ## Licença

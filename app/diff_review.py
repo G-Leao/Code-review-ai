@@ -7,6 +7,7 @@ este módulo também sabe redigir segredos antes do envio e validar os
 achados que ela devolver.
 """
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field
 
 SEVERITIES = ("critica", "alta", "media", "baixa")
@@ -341,9 +342,61 @@ def _dedupe(findings: list[DiffFinding]) -> list[DiffFinding]:
     return unique
 
 
+EXTRA_RULES = [
+    ("Arquivo de ambiente no repositório", "seguranca", "critica"),
+    ("Arquivo binário alterado", "manutencao", "baixa"),
+    ("Arquivo muito grande no diff", "manutencao", "media"),
+    ("Linha muito longa", "manutencao", "baixa"),
+    ("Código alterado sem teste correspondente", "testes", "baixa"),
+]
+
+
+def rule_id(title: str) -> str:
+    """Identificador estável da regra, derivado do título do achado."""
+    normalized = unicodedata.normalize(
+        "NFKD", re.sub(r"\(\d+ linhas\)", "", title.lower()))
+    normalized = normalized.encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", normalized).strip("-")
+
+
+def rule_catalog() -> list[dict]:
+    """Regras configuráveis por projeto, para a tela e para a API."""
+    catalog = [{"id": rule_id(title), "title": title, "category": category,
+                "severity": severity}
+               for _pattern, title, category, severity, *_rest in LINE_RULES]
+    catalog += [{"id": rule_id(title), "title": title, "category": category,
+                 "severity": severity}
+                for title, category, severity in EXTRA_RULES]
+    return catalog
+
+
+def filter_findings(findings: list[DiffFinding],
+                    settings: dict | None) -> tuple[list[DiffFinding], int]:
+    """Aplica severidade mínima e regras/categorias desligadas do projeto.
+
+    Devolve os achados mantidos e quantos foram suprimidos — suprimir é
+    escolha de configuração, nunca some em silêncio do relatório.
+    """
+    if not settings:
+        return findings, 0
+    min_severity = settings.get("min_severity", "baixa")
+    if min_severity not in SEVERITIES:
+        min_severity = "baixa"
+    ceiling = SEVERITIES.index(min_severity)
+    disabled_categories = set(settings.get("disabled_categories") or [])
+    disabled_rules = set(settings.get("disabled_rules") or [])
+    kept = [finding for finding in findings
+            if SEVERITIES.index(finding.severity) <= ceiling
+            and finding.category not in disabled_categories
+            and rule_id(finding.title) not in disabled_rules]
+    return kept, len(findings) - len(kept)
+
+
 def build_report(files: list[FileDiff], findings: list[DiffFinding],
                  ai_status: str = "nao_configurada",
-                 ai_summary: str | None = None) -> dict:
+                 ai_summary: str | None = None,
+                 project: str = "padrao", min_severity: str = "baixa",
+                 suppressed_findings: int = 0) -> dict:
     findings = sorted(_dedupe(findings),
                         key=lambda f: (SEVERITIES.index(f.severity),
                                        f.file, f.line or 0))
@@ -363,6 +416,10 @@ def build_report(files: list[FileDiff], findings: list[DiffFinding],
         "ai_summary": ai_summary,
         "files": [f.summary() for f in files],
         "findings": [f.to_dict() for f in findings],
+        "project": project,
+        "min_severity": min_severity,
+        "suppressed_findings": suppressed_findings,
+        "history_id": None,
     }
     report["markdown"] = to_markdown(report)
     return report
@@ -397,6 +454,10 @@ def to_markdown(report: dict) -> str:
         f"{counts['media']} médios, {counts['baixa']} baixos "
         f"em {len(report['files'])} arquivo(s).",
     ]
+    if report.get("suppressed_findings"):
+        lines += ["", (f"_{report['suppressed_findings']} achado(s) "
+                       "suprimido(s) pela configuração do projeto "
+                       f"(severidade mínima: {report.get('min_severity')})._")]
     if report.get("ai_summary"):
         lines += ["", "## Resumo da IA", "", report["ai_summary"]]
     if not report["findings"]:

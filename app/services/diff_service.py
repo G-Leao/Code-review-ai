@@ -3,6 +3,9 @@
 A IA recebe o diff com segredos redigidos e os achados dela só entram
 se apontarem para uma linha realmente adicionada. Qualquer falha da IA
 mantém o relatório local, igual à revisão de código colado.
+
+A configuração do projeto (severidade mínima, categorias e regras
+desligadas) filtra os achados no fim, contando os suprimidos.
 """
 import logging
 
@@ -12,7 +15,9 @@ from app.analyzers import ai
 logger = logging.getLogger(__name__)
 
 
-def review_diff(diff_text: str, use_ai: bool = True) -> dict:
+def review_diff(diff_text: str, use_ai: bool = True,
+                project: str = "padrao",
+                settings: dict | None = None) -> dict:
     files = diff_review.parse_unified_diff(diff_text)
     if not files:
         raise ValueError("Nenhum arquivo encontrado no diff.")
@@ -28,5 +33,9 @@ def review_diff(diff_text: str, use_ai: bool = True) -> dict:
             code = getattr(error, "code", None) or getattr(error, "status_code", None)
             logger.warning("Falha na IA: %s %s %s", type(error).__name__, code, error)
             status = "limite" if code == 429 else "falhou"
-    return diff_review.build_report(files, findings, ai_status=status,
-                                    ai_summary=summary)
+    findings, suppressed = diff_review.filter_findings(findings, settings)
+    return diff_review.build_report(
+        files, findings, ai_status=status, ai_summary=summary,
+        project=project,
+        min_severity=(settings or {}).get("min_severity", "baixa"),
+        suppressed_findings=suppressed)

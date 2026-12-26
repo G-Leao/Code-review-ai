@@ -9,6 +9,14 @@ from app.github_pr import PullRequestNotFound
 from app.main import app
 
 client = TestClient(app)
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def history_db(tmp_path, monkeypatch):
+    monkeypatch.setenv("CODE_REVIEW_HISTORY_DB", str(tmp_path / "h.sqlite3"))
 URL = "https://github.com/G-Leao/Code-review-ai/pull/1"
 
 
@@ -38,7 +46,7 @@ def test_endpoint_dry_run_nao_publica(monkeypatch):
     calls = []
     monkeypatch.setattr(
         routes, "review_github_pr",
-        lambda ref, publish, use_ai, max_comments:
+        lambda ref, publish, use_ai, max_comments, **kwargs:
             calls.append(publish) or fake_result(publish))
     response = client.post("/reviews/github-pr", json={"url": URL})
     assert response.status_code == 200
@@ -56,7 +64,7 @@ def test_endpoint_publish_exige_confirmacao(monkeypatch):
     calls = []
     monkeypatch.setattr(
         routes, "review_github_pr",
-        lambda ref, publish, use_ai, max_comments:
+        lambda ref, publish, use_ai, max_comments, **kwargs:
             calls.append(publish) or fake_result(publish))
     assert client.post("/reviews/github-pr/publish",
                        json={"url": URL}).status_code == 422
@@ -77,7 +85,7 @@ def test_referencia_invalida_e_erro_do_github(monkeypatch):
         json={"url": URL, "owner": "a", "repo": "b",
               "number": 1}).status_code == 422
 
-    def not_found(ref, publish, use_ai, max_comments):
+    def not_found(ref, publish, use_ai, max_comments, **kwargs):
         raise PullRequestNotFound("Pull request não encontrado.")
 
     monkeypatch.setattr(routes, "review_github_pr", not_found)

@@ -20,7 +20,7 @@ de pull requests, em etapas com merge entre cada uma.
 - API `POST /reviews/diff` e CLI para terminal/CI
   (`git diff | python -m app.cli review`, saída 1 com bloqueio).
 
-## Fase 2 — Integração com GitHub (esta entrega)
+## Fase 2 — Integração com GitHub (concluída, PR #2)
 
 - Revisar um PR pela URL (ou `owner/repo#numero`): buscar o diff pela
   API do GitHub com token lido de variável de ambiente
@@ -37,11 +37,23 @@ de pull requests, em etapas com merge entre cada uma.
 - Modo CI: workflow de exemplo no README (o arquivo
   `.github/workflows/code-review.yml` é criado manualmente no GitHub).
 
-## Fase 3 — Interface e histórico
+## Fase 3 — Interface e histórico (esta entrega)
 
-- Tela web para colar diff ou URL de PR e ver o relatório navegável.
-- Histórico de revisões com busca (banco local primeiro).
-- Configuração de regras e severidade mínima por projeto.
+- Tela web com modos Código, Diff, Pull request e Histórico: colar diff
+  (ou abrir arquivo `.diff`) ou URL de PR e ver o relatório navegável,
+  com filtro por severidade, busca nos achados, arquivos alterados,
+  copiar/baixar o relatório em Markdown. A tela revisa PR só em modo de
+  leitura; publicar continua sendo comando explícito na CLI/API.
+- Histórico de revisões de diff/PR em SQLite local
+  (`data/code-review-history.sqlite3`, configurável por
+  `CODE_REVIEW_HISTORY_DB`), com busca por texto, projeto e veredito,
+  abertura do relatório salvo e exclusão. O diff bruto não é gravado;
+  os trechos salvos já nascem redigidos. Dá para não salvar com
+  `save_history: false`.
+- Configuração por projeto: severidade mínima, categorias e regras
+  desligadas (`GET/PUT /projects/{projeto}/settings`, catálogo em
+  `GET /rules`). Achado suprimido pela configuração é contado no
+  relatório, nunca some em silêncio.
 
 ## Fase 4 — Qualidade e demo no ar
 
