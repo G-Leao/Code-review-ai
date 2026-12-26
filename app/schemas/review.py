@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.config import MAX_CODE_CHARS
+from app.config import MAX_CODE_CHARS, MAX_DIFF_CHARS
 
 
 class Severity(StrEnum):
@@ -75,3 +75,28 @@ class Report(BaseModel):
     ai_status: str
     findings: list[Finding]
     improved_code: str | None
+
+
+class DiffReviewRequest(BaseModel):
+    diff: Annotated[str, Field(min_length=1, max_length=MAX_DIFF_CHARS)]
+    use_ai: bool = True
+
+
+class DiffFileSummary(BaseModel):
+    path: str
+    status: str
+    binary: bool
+    added_lines: int
+    removed_lines: int
+
+
+class DiffReport(BaseModel):
+    verdict: Literal["approve", "comment", "request_changes"]
+    score: int
+    blockers: int
+    counts: dict[str, int]
+    ai_status: str
+    ai_summary: str | None
+    files: list[DiffFileSummary]
+    findings: list[Finding]
+    markdown: str
