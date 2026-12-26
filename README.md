@@ -161,6 +161,9 @@ Code-review-ai/
 │   │   └── review.py      # fluxo de revisão, pontuação e sanitização da IA
 │   ├── static/
 │   │   └── index.html     # interface web
+│   ├── cli.py             # CLI: review (diff local) e pr (GitHub, dry-run/--publish)
+│   ├── diff_review.py     # motor de revisão de diff (Fase 1)
+│   ├── github_pr.py       # integração GitHub/PR (Fase 2, só biblioteca padrão)
 │   ├── config.py          # limites, penalidades e modelo de IA
 │   └── main.py            # aplicação FastAPI; serve a interface em /
 ├── tests/
@@ -245,6 +248,7 @@ Copie `.env.example` para `.env` e preencha as variáveis (somente os nomes):
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Não | Habilita a análise com Google Gemini; sem ela, só roda a análise estática |
 | `AI_MODEL` | Não | Modelo do Gemini a usar (há um padrão definido em `app/config.py`) |
+| `GITHUB_TOKEN` | Não | Revisar PR privado e publicar review no GitHub; sem ele, só PR público em dry-run |
 
 Reinicie a aplicação após alterar o `.env`.
 
@@ -332,13 +336,61 @@ Resposta (formato resumido):
 
 Entradas vazias ou acima de 20.000 caracteres por arquivo retornam HTTP 422.
 
+### Revisar um diff ou um pull request do GitHub
+
+```bash
+git diff | python -m app.cli review          # diff local, saída 1 com bloqueio
+python -m app.cli pr https://github.com/owner/repo/pull/123   # dry-run
+python -m app.cli pr owner/repo#123 --publish                  # posta a review
+```
+
+Revisar um PR é **dry-run por padrão**: busca o diff pela API do GitHub,
+roda as regras nas linhas adicionadas e mostra o veredito e os
+comentários inline que seriam postados, sem enviar nada. Só `--publish`
+(CLI) ou o endpoint de publicação postam a review no PR. O token vem de
+`GITHUB_TOKEN` no ambiente — nunca do código; sem token, PR público
+funciona (rate limit menor) e PR privado retorna erro claro.
+
+```http
+POST /reviews/github-pr            { "url": "https://github.com/owner/repo/pull/123" }
+POST /reviews/github-pr/publish    { "url": "...", "publish": true }
+POST /reviews/diff                 { "diff": "<diff unificado>", "use_ai": true }
+```
+
+Também aceita `{ "owner": "...", "repo": "...", "number": 123 }` no lugar
+da URL. Os comentários inline são deduplicados, priorizados por
+severidade e limitados por `max_comments` (padrão 30); o excedente e os
+achados sem linha específica aparecem no comentário-resumo.
+
+#### Exemplo de CI (criar manualmente em `.github/workflows/code-review.yml`)
+
+```yaml
+name: Code Review AI
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python -m app.cli pr "${{ github.event.pull_request.html_url }}" --publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
 ## Testes
 
 ```bash
 pytest
 ```
 
-A suíte (`tests/test_api.py` e `tests/test_languages.py`) cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
+A suíte (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py` e `tests/test_github_pr_api.py`) cobre, além da revisão de código colado: parser e regras de diff, parse de URL de PR, comentários inline, dry-run vs publicação e erros da API do GitHub (sempre mockada, sem rede real). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
 
 Lint com Ruff (dependência de desenvolvimento):
 
@@ -367,7 +419,7 @@ ruff check .
 
 ## Licença
 
-Este repositório ainda não define uma licença open source.
+Licença MIT — veja o arquivo `LICENSE`.
 
 ## Autor
 

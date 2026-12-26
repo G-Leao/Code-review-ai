@@ -4,7 +4,7 @@ Hoje o projeto revisa código colado (Python e front-end) com regras
 estáticas e Gemini opcional. O plano abaixo transforma ele num revisor
 de pull requests, em etapas com merge entre cada uma.
 
-## Fase 1 — Núcleo de revisão de diff (esta entrega)
+## Fase 1 — Núcleo de revisão de diff (concluída, PR #1)
 
 - Parser de diff unificado (`git diff`/PR): arquivos novos, excluídos,
   renomeados e binários, com o número exato de cada linha adicionada.
@@ -20,13 +20,22 @@ de pull requests, em etapas com merge entre cada uma.
 - API `POST /reviews/diff` e CLI para terminal/CI
   (`git diff | python -m app.cli review`, saída 1 com bloqueio).
 
-## Fase 2 — Integração com GitHub
+## Fase 2 — Integração com GitHub (esta entrega)
 
-- Revisar um PR pela URL: buscar o diff pela API do GitHub com token
-  lido de variável de ambiente (nunca do código nem do chat).
-- Publicar a revisão no PR: comentário-resumo e comentários inline nas
-  linhas dos achados, com o veredito como review do GitHub.
-- Modo CI: workflow de exemplo que roda a CLI em cada PR.
+- Revisar um PR pela URL (ou `owner/repo#numero`): buscar o diff pela
+  API do GitHub com token lido de variável de ambiente
+  (`GITHUB_TOKEN`, nunca do código nem do chat). Sem token, PR público
+  funciona; PR privado/sem acesso e rate limit retornam erro claro.
+- Comentários inline mapeados para arquivo + linha adicionada
+  (severidade e sugestão), deduplicados e com limite configurável;
+  achados sem linha vão para o comentário-resumo.
+- Publicar a revisão no PR só sob comando explícito: `--publish` na
+  CLI ou `POST /reviews/github-pr/publish` com `publish: true`.
+  Revisar é dry-run por padrão — nada é postado automaticamente.
+  O veredito vira o evento da review (APPROVE / COMMENT /
+  REQUEST_CHANGES).
+- Modo CI: workflow de exemplo no README (o arquivo
+  `.github/workflows/code-review.yml` é criado manualmente no GitHub).
 
 ## Fase 3 — Interface e histórico
 

@@ -100,3 +100,73 @@ class DiffReport(BaseModel):
     files: list[DiffFileSummary]
     findings: list[Finding]
     markdown: str
+
+
+class GitHubPrReviewRequest(BaseModel):
+    """PR pela URL ou por owner/repo/number. Nunca publica: para postar
+    a review existe o endpoint separado, com confirmação explícita."""
+
+    model_config = {"extra": "forbid"}
+
+    url: str | None = None
+    owner: str | None = None
+    repo: str | None = None
+    number: int | None = None
+    use_ai: bool = True
+    max_comments: Annotated[int, Field(ge=1, le=100)] = 30
+
+    @model_validator(mode="after")
+    def exactly_one_reference(self):
+        by_parts = [self.owner, self.repo, self.number]
+        if bool(self.url) == all(part is not None for part in by_parts):
+            raise ValueError(
+                "Informe a url do PR ou owner, repo e number (só um jeito).")
+        if any(part is not None for part in by_parts) and not all(
+                part is not None for part in by_parts):
+            raise ValueError("owner, repo e number vão juntos.")
+        return self
+
+    def reference(self):
+        if self.url:
+            return self.url
+        return {"owner": self.owner, "repo": self.repo,
+                "number": self.number}
+
+
+class GitHubPrPublishRequest(GitHubPrReviewRequest):
+    """Publicação é opt-in duplo: endpoint próprio + publish=true."""
+
+    publish: Literal[True]
+
+
+class PullRequestInfo(BaseModel):
+    owner: str
+    repo: str
+    number: int
+    url: str
+
+
+class InlineComment(BaseModel):
+    path: str
+    line: int
+    side: Literal["RIGHT"] = "RIGHT"
+    body: str
+
+
+class PublishedReview(BaseModel):
+    id: int | None = None
+    html_url: str | None = None
+    state: str | None = None
+
+
+class GitHubPrReport(BaseModel):
+    pull_request: PullRequestInfo
+    dry_run: bool
+    published: bool
+    review_event: Literal["APPROVE", "COMMENT", "REQUEST_CHANGES"]
+    review_body: str
+    inline_comments: list[InlineComment]
+    inline_omitted: int
+    summary_only_findings: int
+    report: DiffReport
+    published_review: PublishedReview | None = None
