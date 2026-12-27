@@ -45,6 +45,7 @@ class Language(StrEnum):
     HTML = "html"
     CSS = "css"
     JAVASCRIPT = "javascript"
+    TYPESCRIPT = "typescript"
     FRONTEND = "frontend"
 
 
