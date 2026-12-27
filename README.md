@@ -15,7 +15,7 @@
 
 ---
 
-> **Status:** projeto em desenvolvimento. O uso principal é **local** (com histórico e publicação em PR). Para exposição pública existe o **modo demo** (`CODE_REVIEW_DEMO_MODE=true`): rate limit por IP, limite de payload, publicação em PR desligada e histórico não compartilhado. O deploy gratuito está pronto em `render.yaml` + [docs/DEPLOY.md](docs/DEPLOY.md) — a demo pública ganha URL quando eu fizer esse deploy; até lá, não há link de demo para anunciar.
+> **Status:** projeto em desenvolvimento, com **demo pública no ar**: **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)** — dá para testar a revisão direto pela tela, sem instalar nada. O uso principal continua sendo **local** (com histórico e publicação em PR); para exposição pública existe o **modo demo** (`CODE_REVIEW_DEMO_MODE=true`): rate limit por IP, limite de payload, publicação em PR desligada e histórico não compartilhado.
 
 ## Sobre o projeto
 
@@ -86,8 +86,9 @@ mínima, com o painel de regras do projeto; o relatório aparece
 embaixo, com veredito, nota, contagem por severidade, arquivos
 alterados, filtro e busca nos achados, e botões para copiar ou
 baixar o Markdown. Não tenho captura de tela versionada neste
-repositório — a forma de ver a tela é rodar o projeto (ou abrir a
-demo, quando ela estiver no ar).
+repositório — a forma de ver a tela é abrir a
+[demo pública](https://code-review-ai-rho.vercel.app) ou rodar o
+projeto localmente.
 
 ## Funcionalidades
 
@@ -330,17 +331,19 @@ fastapi dev app/main.py
 - Interface web: http://127.0.0.1:8000
 - Documentação interativa da API: http://127.0.0.1:8000/docs
 
-### Demo pública (deploy gratuito)
+### Demo pública
 
-O `render.yaml` na raiz descreve a demo no plano gratuito do Render
-(API + tela no mesmo serviço, health check em `/health`, modo demo
-ligado). O passo a passo que eu sigo está em
+Coloquei a demo no ar em **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)** — é a mesma
+tela do projeto, para testar a revisão de código, diff, pull
+request, projeto em .zip e repositório público sem instalar nada.
+
+O `render.yaml` na raiz continua no repositório como alternativa de
+deploy gratuito no Render (API + tela no mesmo serviço, health check
+em `/health`, modo demo ligado). O passo a passo que eu sigo está em
 [docs/DEPLOY.md](docs/DEPLOY.md), incluindo os limites honestos do
-plano free: cold start de cerca de um minuto depois de dormir,
-disco efêmero e rate limit em memória. Sem `GEMINI_API_KEY` no
-painel, a demo roda só com as regras locais. A URL pública só existe
-depois do deploy — quando ela estiver no ar, eu coloco o link aqui e
-no About do repositório.
+plano free do Render: cold start de cerca de um minuto depois de
+dormir, disco efêmero e rate limit em memória. Sem `GEMINI_API_KEY`
+no painel, a demo roda só com as regras locais.
 
 ## API
 
@@ -552,7 +555,7 @@ pela interface do GitHub.
 - A pontuação não representa uma auditoria completa de segurança.
 - Não existe autenticação; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas. Por isso, exposição pública só no modo demo, que desliga histórico, publicação em PR e escrita de configuração, com rate limit por IP e limite de payload.
 - O rate limit é em memória e por instância (zera ao reiniciar): suficiente para a demo gratuita, não é proteção de produção.
-- A demo pública ainda não está no ar: o deploy está pronto (`render.yaml` + [docs/DEPLOY.md](docs/DEPLOY.md)) e a URL entra aqui depois que eu subir. O workflow de CI também está pronto em [docs/CI.md](docs/CI.md), para eu criar pela interface do GitHub.
+- A [demo pública](https://code-review-ai-rho.vercel.app) é para testar a ferramenta; o uso completo (histórico e publicação em PR) continua sendo local. O workflow de CI está pronto em [docs/CI.md](docs/CI.md), para eu criar pela interface do GitHub.
 
 ## Roadmap
 
@@ -564,7 +567,7 @@ pela interface do GitHub.
 - [x] Relatórios de qualidade exportáveis (Markdown pela tela)
 - [x] Limitação de requisições e modo demo para uso público
 - [ ] Autenticação (histórico com dono)
-- [ ] Demo pública no ar (deploy pronto, falta eu subir)
+- [x] Demo pública no ar — [code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)
 
 ## Licença
 

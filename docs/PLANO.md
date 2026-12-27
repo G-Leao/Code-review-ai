@@ -70,9 +70,10 @@ de pull requests, em etapas com merge entre cada uma.
   modo demo (`CODE_REVIEW_DEMO_MODE`) que desliga publicar em PR, o
   histórico compartilhado e a escrita de configuração por projeto.
 - Deploy gratuito pronto: `render.yaml` (Blueprint free, health
-  check em `/health`) e passo a passo em `docs/DEPLOY.md`. A demo só
-  ganha URL depois que eu fizer o deploy; sem chave do Gemini ela
-  roda só com as regras locais.
+  check em `/health`) e passo a passo em `docs/DEPLOY.md`. Depois
+  coloquei a demo pública no ar em
+  [code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app); sem chave do
+  Gemini ela roda só com as regras locais.
 - README com exemplo real de revisão (saída de verdade do motor) e a
   descrição da tela, sem prometer captura que não existe.
 
