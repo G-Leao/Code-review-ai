@@ -22,6 +22,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
+from app.analyzers import js_rules
 from app.diff_review import (
     SEVERITIES,
     SEVERITY_LABEL,
@@ -342,6 +343,40 @@ def ai_context(repo: ExtractedRepo, summary: dict,
     return "".join(parts)
 
 
+JS_TS_LANGUAGES = {
+    ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript",
+    ".cjs": "javascript", ".ts": "typescript", ".tsx": "typescript",
+}
+
+
+def _ast_findings(repo: ExtractedRepo) -> list[DiffFinding]:
+    """Regras por AST de JS/TS no conteúdo completo de cada arquivo.
+
+    Os títulos coincidem com os das regras por linha quando o achado é
+    o mesmo, então a deduplicação do relatório não conta duas vezes.
+    """
+    findings = []
+    for item in repo.files:
+        language = JS_TS_LANGUAGES.get(
+            PurePosixPath(item.path).suffix.lower())
+        if not language:
+            continue
+        lines = item.text.splitlines()
+        for found in js_rules.analyze(item.text, language):
+            snippet = ""
+            if found.line and found.line <= len(lines):
+                snippet = redact(lines[found.line - 1].strip())[:200]
+            findings.append(DiffFinding(
+                title=found.title, category=found.category,
+                severity=found.severity, certainty=found.certainty,
+                file=item.path, line=found.line,
+                explanation=found.explanation,
+                consequence=found.consequence,
+                suggestion=found.suggestion, example=found.example,
+                snippet=snippet))
+    return findings
+
+
 def analyze_repository(repo: ExtractedRepo,
                        extra_findings: list[DiffFinding] | None = None,
                        ai_status: str = "nao_configurada",
@@ -352,7 +387,7 @@ def analyze_repository(repo: ExtractedRepo,
                        reference: str = "") -> dict:
     """Relatório do repositório inteiro, agrupado por arquivo."""
     files = _to_file_diffs(repo)
-    findings = analyze_files(files)
+    findings = analyze_files(files) + _ast_findings(repo)
     if extra_findings:
         findings += extra_findings
     findings, suppressed = filter_findings(findings, settings)

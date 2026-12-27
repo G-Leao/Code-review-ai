@@ -232,6 +232,53 @@ LINE_RULES = [
      "console.log/debugger costumam ser resíduo de depuração.",
      "Polui o console e pode expor dados em produção.",
      "Remova ou troque por um logger de verdade."),
+    # Regras JS/TS por linha (Fase 6): só nos arquivos dessas
+    # linguagens, para não disparar em texto de outro idioma. As
+    # versões por AST rodam no código colado e no repositório inteiro.
+    (re.compile(r"\b(setTimeout|setInterval)\s*\(\s*['\"]"),
+     "Timer executando texto como código", "seguranca", "alta", "possivel",
+     "setTimeout/setInterval com texto funciona como eval.",
+     "Texto externo pode virar execução de código.",
+     "Passe uma função em vez de texto.",
+     (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")),
+    (re.compile(r"insertAdjacentHTML\s*\("),
+     "HTML injetado sem sanitização", "seguranca", "alta", "possivel",
+     "O valor é interpretado como HTML.",
+     "Dados externos podem causar XSS.",
+     "Use textContent ou sanitize o HTML.",
+     (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")),
+    (re.compile(r"(localStorage|sessionStorage)\.setItem\s*\(\s*['\"]"
+                r"[^'\"]*(token|secret|senha|password|auth|credential)"),
+     "Segredo guardado no navegador", "seguranca", "media", "possivel",
+     "localStorage/sessionStorage é legível por qualquer script da página.",
+     "Um XSS consegue roubar o valor guardado.",
+     "Prefira cookie httpOnly definido pelo servidor para sessão e token.",
+     (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")),
+    (re.compile(r"@ts-(ignore|nocheck)\b"),
+     "Erro do TypeScript suprimido", "manutencao", "media", "possivel",
+     "@ts-ignore/@ts-nocheck esconde o erro em vez de corrigir o tipo.",
+     "O problema continua e some do radar do compilador.",
+     "Corrija o tipo; se for inevitável, use @ts-expect-error com o motivo.",
+     (".ts", ".tsx")),
+    (re.compile(r"[:<,]\s*any\b|\bas\s+any\b"),
+     "Tipo any explícito", "boas_praticas", "media", "possivel",
+     "any desliga a checagem de tipos naquele ponto.",
+     "Erros de formato passam pelo compilador e aparecem em produção.",
+     "Use um tipo concreto ou unknown com validação.",
+     (".ts", ".tsx")),
+    (re.compile(r"\bas\s+unknown\s+as\b"),
+     "Conversão dupla de tipo", "boas_praticas", "media", "possivel",
+     "Converter em duas etapas força um tipo que o compilador recusou.",
+     "O formato real pode ser outro e o erro só aparece em produção.",
+     "Valide o formato em tempo de execução antes de assumir o tipo.",
+     (".ts", ".tsx")),
+    (re.compile(r"target\s*=\s*['\"]_blank['\"]"
+                r"(?![^>]*rel\s*=\s*['\"][^'\"]*(noopener|noreferrer))"),
+     "Link _blank sem rel seguro", "seguranca", "media", "possivel",
+     "A página aberta recebe acesso ao window.opener.",
+     "Ela pode redirecionar a aba original para uma página falsa.",
+     "Adicione rel=\"noopener noreferrer\".",
+     (".js", ".jsx", ".ts", ".tsx", ".html")),
     (re.compile(r"\b(TODO|FIXME|XXX)\b"),
      "Pendência marcada no código", "manutencao", "baixa", "estilo",
      "A linha marca trabalho inacabado.",
@@ -286,8 +333,10 @@ def analyze_files(files: list[FileDiff]) -> list[DiffFinding]:
         if file.path.endswith(SKIP_LINE_RULES):
             continue
         for line in file.added:
-            for pattern, title, category, severity, certainty, why, risk, fix \
-                    in LINE_RULES:
+            for pattern, title, category, severity, certainty, why, risk, fix, \
+                    *scoped in LINE_RULES:
+                if scoped and not file.path.lower().endswith(scoped[0]):
+                    continue
                 if pattern.search(line.content):
                     findings.append(_finding(file, line, title, category,
                                              severity, certainty, why, risk, fix))
@@ -357,6 +406,20 @@ EXTRA_RULES = [
     ("Arquivo muito grande no diff", "manutencao", "media"),
     ("Linha muito longa", "manutencao", "baixa"),
     ("Código alterado sem teste correspondente", "testes", "baixa"),
+    # Regras por AST de JS/TS (código colado e repositório inteiro),
+    # configuráveis pelo mesmo catálogo.
+    ("Uso de var", "boas_praticas", "baixa"),
+    ("Comparação com ==", "bug", "media"),
+    ("Comparação com !=", "bug", "media"),
+    ("catch vazio", "boas_praticas", "media"),
+    ("Atribuição dentro da condição", "bug", "media"),
+    ("Atribuição em __proto__", "seguranca", "alta"),
+    ("parseInt sem base", "bug", "baixa"),
+    ("Promise sem tratamento de erro", "bug", "media"),
+    ("forEach com função assíncrona", "bug", "media"),
+    ("await dentro de laço", "desempenho", "media"),
+    ("Asserção de não nulo", "bug", "media"),
+    ("Conversão para any", "boas_praticas", "media"),
 ]
 
 

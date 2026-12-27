@@ -13,7 +13,8 @@ COVERAGE = {
     "python": ["bug", "seguranca", "boas_praticas", "manutencao", "semantica"],
     "html": ["acessibilidade", "estrutura", "semantica", "responsividade"],
     "css": ["estrutura", "manutencao", "especificidade"],
-    "javascript": ["bug", "seguranca", "boas_praticas"],
+    "javascript": ["bug", "seguranca", "boas_praticas", "desempenho", "manutencao"],
+    "typescript": ["bug", "seguranca", "boas_praticas", "desempenho", "manutencao"],
 }
 
 
@@ -30,7 +31,8 @@ def analyze_python(code: str) -> list[Finding]:
 
 
 ANALYZERS = {"python": analyze_python, "html": html_rules.analyze,
-             "css": css_rules.analyze, "javascript": js_rules.analyze}
+             "css": css_rules.analyze, "javascript": js_rules.analyze,
+             "typescript": js_rules.analyze_typescript}
 
 
 def sanitize(finding: Finding, files: dict[str, str]) -> Finding:

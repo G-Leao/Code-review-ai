@@ -100,6 +100,7 @@ projeto localmente.
 | HTML | `html` | Semântica, acessibilidade, estrutura e responsividade |
 | CSS | `css` | Sintaxe, especificidade, duplicações e manutenção |
 | JavaScript | `javascript` | Bugs, segurança, lógica e boas práticas |
+| TypeScript | `typescript` | Regras de JavaScript, tipos e JSX |
 | Front-end (HTML + CSS + JS juntos) | `frontend` | Verificações individuais + integração entre os arquivos |
 
 ### Análise estática (regras implementadas)
@@ -127,12 +128,30 @@ projeto localmente.
 - Uso de `!important`.
 
 **JavaScript** (`app/analyzers/js_rules.py`, via Tree-sitter)
-- Erros de sintaxe.
-- Uso de `var`.
-- Comparações com coerção de tipos (`==` / `!=`).
-- Uso de `eval()`.
-- `innerHTML` com valor dinâmico.
-- Blocos `catch` vazios.
+- Erros de sintaxe, uso de `var` e comparações com coerção de tipos
+  (`==` / `!=`).
+- Execução dinâmica: `eval()`, `new Function` e timer com texto
+  (`setTimeout`/`setInterval` recebendo string).
+- HTML sem sanitização: `innerHTML`/`outerHTML` dinâmico,
+  `insertAdjacentHTML`, `document.write` e `dangerouslySetInnerHTML`.
+- Segredo guardado em `localStorage`/`sessionStorage`, atribuição em
+  `__proto__` e link `target="_blank"` sem `rel` seguro.
+- Promise solta sem `catch`, `forEach` com função assíncrona,
+  `await` dentro de laço, atribuição dentro da condição,
+  `parseInt` sem base, `catch` vazio e `debugger` esquecido.
+
+**TypeScript** (mesmo módulo, gramática TSX com tipos e JSX)
+- Todas as regras de JavaScript acima.
+- Tipo `any` explícito, conversão `as any` e conversão dupla
+  (`as unknown as ...`).
+- Asserção de não nulo (`usuario!.nome`).
+- Erro suprimido com `@ts-ignore` ou `@ts-nocheck`.
+
+Na revisão de diff e de PR, as regras JS/TS que dá para reconhecer
+por linha rodam só nos arquivos dessas linguagens. Na revisão de
+repositório inteiro, as regras por AST rodam no conteúdo completo de
+cada arquivo `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts` e `.tsx`, sem
+contar duas vezes o achado que a regra por linha já apontou.
 
 ### Análise integrada de Front-end
 
@@ -251,7 +270,7 @@ Code-review-ai/
 | Pydantic | Validação e estruturação dos dados |
 | Google Gemini (`google-genai`) | Análise contextual com IA (opcional) |
 | Python AST | Análise estrutural de Python |
-| Tree-sitter (+ gramática JavaScript) | Parsing de JavaScript |
+| Tree-sitter (+ gramáticas JavaScript e TypeScript) | Parsing de JavaScript e TypeScript |
 | tinycss2 | Parsing e análise de CSS |
 | HTMLParser (biblioteca padrão) | Análise estrutural de HTML |
 | python-dotenv | Leitura do `.env` |
@@ -535,7 +554,7 @@ jobs:
 pytest
 ```
 
-A suíte tem 66 testes (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py`, `tests/test_history_api.py`, `tests/test_demo_limits.py` e `tests/test_repo_review.py`) e cobre, além da revisão de código colado: parser e regras de diff (incluindo SQL concatenado vs. parametrizado), parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto, os marcadores da tela, os limites da demo (rate limit 429 com `Retry-After`, payload 413, publicação e histórico desligados no modo demo) e a revisão de repositório inteiro (zip slip, symlink, zip bomb, limites, resumo do projeto, parse de URL de repositório e download mockado). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript e integração de Front-end. Os testes simulam a IA — nenhuma chamada real ao Gemini é feita.
+A suíte tem 102 testes (`tests/test_api.py`, `tests/test_languages.py`, `tests/test_js_ts_rules.py`, `tests/test_diff_review.py`, `tests/test_github_pr.py`, `tests/test_github_pr_api.py`, `tests/test_history_api.py`, `tests/test_demo_limits.py` e `tests/test_repo_review.py`) e cobre, além da revisão de código colado: parser e regras de diff (incluindo SQL concatenado vs. parametrizado), parse de URL de PR, comentários inline, dry-run vs publicação, erros da API do GitHub (sempre mockada, sem rede real), histórico local com busca, configuração por projeto, os marcadores da tela, os limites da demo (rate limit 429 com `Retry-After`, payload 413, publicação e histórico desligados no modo demo) e a revisão de repositório inteiro (zip slip, symlink, zip bomb, limites, resumo do projeto, parse de URL de repositório e download mockado). Também cobre: disponibilidade da API, código limpo com nota 100, argumento padrão mutável, erro de sintaxe, entradas inválidas (vazia e acima do limite), sanitização dos achados da IA, continuidade do relatório quando a IA falha, regras de HTML/CSS/JavaScript/TypeScript (incluindo os casos seguros que não podem disparar, o escopo por extensão no diff e a AST no repositório inteiro sem duplicar achado) e integração de Front-end. Os testes simulam a IA: nenhuma chamada real ao Gemini é feita.
 
 Lint com Ruff (dependência de desenvolvimento), com o conjunto de
 regras explícito no `pyproject.toml`:
@@ -550,7 +569,7 @@ pela interface do GitHub.
 
 ## Limitações atuais
 
-- A análise estática depende das regras implementadas para cada linguagem (listadas acima); ela não cobre, por exemplo, outros idiomas além de Python/HTML/CSS/JavaScript.
+- A análise estática depende das regras implementadas para cada linguagem (listadas acima); ela não cobre, por exemplo, outros idiomas além de Python/HTML/CSS/JavaScript/TypeScript.
 - A IA pode produzir sugestões incorretas ou incompletas.
 - A pontuação não representa uma auditoria completa de segurança.
 - Não existe autenticação; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas. Por isso, exposição pública só no modo demo, que desliga histórico, publicação em PR e escrita de configuração, com rate limit por IP e limite de payload.

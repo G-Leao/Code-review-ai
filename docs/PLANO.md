@@ -104,9 +104,29 @@ de pull requests, em etapas com merge entre cada uma.
   contra arquivo e linha reais e resumo executivo do projeto.
 - Histórico local também para essas revisões (fora da demo).
 
-## Fase 6 — Escala
+## Fase 6: regras JS/TS mais profundas (esta entrega)
 
-- Mais linguagens nas regras (TypeScript, Java, Go) e regras por AST
-  também no diff, usando o conteúdo completo dos arquivos alterados.
+- TypeScript como linguagem própria na API e na tela, com a
+  gramática TSX do Tree-sitter: tipos e JSX no mesmo arquivo.
+- Regras por AST novas em JavaScript e TypeScript: execução dinâmica
+  (`new Function`, timer com texto), HTML sem sanitização
+  (`outerHTML`, `insertAdjacentHTML`, `document.write`,
+  `dangerouslySetInnerHTML`), segredo em `localStorage`/
+  `sessionStorage`, `__proto__`, link `_blank` sem `rel` seguro,
+  promise solta sem `catch`, `forEach` assíncrono, `await` em laço,
+  atribuição em condição, `parseInt` sem base e `debugger`.
+- Regras próprias de TypeScript: `any` explícito, `as any`,
+  conversão dupla, asserção de não nulo e `@ts-ignore`/`@ts-nocheck`.
+- No diff e no PR, as regras JS/TS reconhecíveis por linha rodam só
+  nos arquivos dessas linguagens. No repositório inteiro, a AST roda
+  no conteúdo completo de cada arquivo JS/TS e a deduplicação evita
+  contar duas vezes o mesmo achado.
+- Catálogo de regras configuráveis atualizado com as regras novas e
+  versão 0.6.0.
+
+## Próximos passos possíveis
+
+- Mais linguagens nas regras (Java, Go) e AST no diff com o conteúdo
+  completo dos arquivos alterados do PR.
 - Provedores de IA intercambiáveis atrás da mesma interface.
 - Sugestões aplicáveis (patch) para os achados seguros.
