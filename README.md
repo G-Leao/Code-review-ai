@@ -15,7 +15,7 @@
 
 ---
 
-> **Status:** projeto em desenvolvimento, com **demo pública no ar**: **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)** — dá para testar a revisão direto pela tela, sem instalar nada. O uso principal continua sendo **local** (com histórico e publicação em PR); para exposição pública existe o **modo demo** (`CODE_REVIEW_DEMO_MODE=true`): rate limit por IP, limite de payload, publicação em PR desligada e histórico não compartilhado.
+> **Status:** projeto em desenvolvimento, com **demo pública no ar**: **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)**, dá para testar a revisão direto pela tela, sem instalar nada. O uso principal continua sendo **local** (com histórico e publicação em PR); para exposição pública existe o **modo demo** (`CODE_REVIEW_DEMO_MODE=true`): rate limit por IP, limite de payload, publicação em PR desligada e histórico não compartilhado.
 
 ## Sobre o projeto
 
@@ -86,7 +86,7 @@ mínima, com o painel de regras do projeto; o relatório aparece
 embaixo, com veredito, nota, contagem por severidade, arquivos
 alterados, filtro e busca nos achados, e botões para copiar ou
 baixar o Markdown. Não tenho captura de tela versionada neste
-repositório — a forma de ver a tela é abrir a
+repositório, a forma de ver a tela é abrir a
 [demo pública](https://code-review-ai-rho.vercel.app) ou rodar o
 projeto localmente.
 
@@ -168,7 +168,7 @@ Quando `GEMINI_API_KEY` está configurada, o Gemini (`app/analyzers/ai.py`) comp
 
 Garantias implementadas no fluxo (`app/services/review.py`):
 
-- A IA **nunca** pode declarar um achado como "confirmado" — é rebaixado para "possível".
+- A IA **nunca** pode declarar um achado como "confirmado", é rebaixado para "possível".
 - Linhas fora do arquivo enviado são descartadas (viram `null`).
 - Se a IA falhar ou atingir o limite (HTTP 429), o relatório estático é mantido e o campo `ai_status` indica o que aconteceu: `nao_configurada`, `concluida`, `limite` ou `falhou`.
 - O código enviado é tratado como dado não confiável no prompt (instruções dentro do código devem ser ignoradas).
@@ -281,13 +281,13 @@ Dependências declaradas em `pyproject.toml`; não há `package.json` nem etapa 
 
 ## Decisões de engenharia
 
-1. **Separação de responsabilidades** — os analisadores não dependem da API; cada módulo tem uma responsabilidade específica.
-2. **Análise sem execução** — Python é examinado via AST, sem rodar o código enviado.
-3. **IA como complemento** — a IA não substitui as regras estáticas, não penaliza a nota e cada achado carrega sua origem.
-4. **Validação das respostas da IA** — achados do Gemini são sanitizados antes de entrar no relatório (certeza rebaixada, linhas inválidas descartadas).
-5. **Tolerância a falhas externas** — se o Gemini falhar ou limitar, o relatório estático é entregue mesmo assim.
-6. **Limitação de entrada** — cada arquivo tem limite de 20.000 caracteres (`MAX_CODE_CHARS` em `app/config.py`), com validação de conteúdo vazio (HTTP 422).
-7. **Segurança na interface** — o conteúdo dos relatórios é inserido com `textContent`, sem interpretar o código analisado como HTML.
+1. **Separação de responsabilidades**: os analisadores não dependem da API; cada módulo tem uma responsabilidade específica.
+2. **Análise sem execução**: Python é examinado via AST, sem rodar o código enviado.
+3. **IA como complemento**: a IA não substitui as regras estáticas, não penaliza a nota e cada achado carrega sua origem.
+4. **Validação das respostas da IA**: achados do Gemini são sanitizados antes de entrar no relatório (certeza rebaixada, linhas inválidas descartadas).
+5. **Tolerância a falhas externas**: se o Gemini falhar ou limitar, o relatório estático é entregue mesmo assim.
+6. **Limitação de entrada**: cada arquivo tem limite de 20.000 caracteres (`MAX_CODE_CHARS` em `app/config.py`), com validação de conteúdo vazio (HTTP 422).
+7. **Segurança na interface**: o conteúdo dos relatórios é inserido com `textContent`, sem interpretar o código analisado como HTML.
 
 ## Como rodar
 
@@ -352,7 +352,7 @@ fastapi dev app/main.py
 
 ### Demo pública
 
-Coloquei a demo no ar em **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)** — é a mesma
+Coloquei a demo no ar em **[code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)**, é a mesma
 tela do projeto, para testar a revisão de código, diff, pull
 request, projeto em .zip e repositório público sem instalar nada.
 
@@ -449,7 +449,7 @@ Revisar um PR é **dry-run por padrão**: busca o diff pela API do GitHub,
 roda as regras nas linhas adicionadas e mostra o veredito e os
 comentários inline que seriam postados, sem enviar nada. Só `--publish`
 (CLI) ou o endpoint de publicação postam a review no PR. O token vem de
-`GITHUB_TOKEN` no ambiente — nunca do código; sem token, PR público
+`GITHUB_TOKEN` no ambiente, nunca do código; sem token, PR público
 funciona (rate limit menor) e PR privado retorna erro claro.
 
 ```http
@@ -486,7 +486,7 @@ arquivo criptografado e taxa de compressão suspeita (zip bomb) são
 recusados ou ignorados e contados no resumo. `node_modules`, `.git`,
 `.venv`, `dist` e outros gerados, além de binários, ficam fora da
 análise. Pela URL, só referência do GitHub é aceita e o download sai
-da API oficial (zipball), com o mesmo teto de tamanho — não é um
+da API oficial (zipball), com o mesmo teto de tamanho, não é um
 buscador de URL qualquer.
 
 O relatório traz o **resumo do projeto** (arquivos e linhas
@@ -500,7 +500,7 @@ sem IA, o relatório local sai completo do mesmo jeito.
 
 ### Interface, histórico e configuração por projeto
 
-A tela inicial tem seis modos — Código, Diff, Pull request,
+A tela inicial tem seis modos: Código, Diff, Pull request,
 Projeto (.zip), Repositório e Histórico. No modo Diff dá para colar o diff ou abrir um arquivo
 `.diff`; no modo Pull request, colar a URL e revisar em modo de
 leitura (nada é publicado). O relatório é navegável: veredito, nota,
@@ -563,7 +563,7 @@ regras explícito no `pyproject.toml`:
 ruff check .
 ```
 
-Os mesmos dois comandos rodam na CI — o workflow está em
+Os mesmos dois comandos rodam na CI, o workflow está em
 [docs/CI.md](docs/CI.md) para eu criar em `.github/workflows/ci.yml`
 pela interface do GitHub.
 
@@ -572,7 +572,7 @@ pela interface do GitHub.
 - A análise estática depende das regras implementadas para cada linguagem (listadas acima); ela não cobre, por exemplo, outros idiomas além de Python/HTML/CSS/JavaScript/TypeScript.
 - A IA pode produzir sugestões incorretas ou incompletas.
 - A pontuação não representa uma auditoria completa de segurança.
-- Não existe autenticação; o histórico é local e sem dono — quem tem acesso à máquina/servidor vê as revisões salvas. Por isso, exposição pública só no modo demo, que desliga histórico, publicação em PR e escrita de configuração, com rate limit por IP e limite de payload.
+- Não existe autenticação; o histórico é local e sem dono, quem tem acesso à máquina/servidor vê as revisões salvas. Por isso, exposição pública só no modo demo, que desliga histórico, publicação em PR e escrita de configuração, com rate limit por IP e limite de payload.
 - O rate limit é em memória e por instância (zera ao reiniciar): suficiente para a demo gratuita, não é proteção de produção.
 - A [demo pública](https://code-review-ai-rho.vercel.app) é para testar a ferramenta; o uso completo (histórico e publicação em PR) continua sendo local. O workflow de CI está pronto em [docs/CI.md](docs/CI.md), para eu criar pela interface do GitHub.
 
@@ -586,11 +586,11 @@ pela interface do GitHub.
 - [x] Relatórios de qualidade exportáveis (Markdown pela tela)
 - [x] Limitação de requisições e modo demo para uso público
 - [ ] Autenticação (histórico com dono)
-- [x] Demo pública no ar — [code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)
+- [x] Demo pública no ar: [code-review-ai-rho.vercel.app](https://code-review-ai-rho.vercel.app)
 
 ## Licença
 
-Licença MIT — veja o arquivo `LICENSE`.
+Licença MIT, veja o arquivo `LICENSE`.
 
 ## Autor
 
